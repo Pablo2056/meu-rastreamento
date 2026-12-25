@@ -121,13 +121,51 @@ $("#btn-limpar-exemplo").addEventListener("click", apagar);
 
 // ---------- notificações ----------
 async function notificarLocal(titulo, texto, tipo) {
+  // Som personalizado toca na hora, com o app aberto (venda e testes).
+  if (!tipo || /venda|boa|grande|primeira|meta|teste/.test(tipo)) tocarSomVenda();
   if (!("Notification" in window)) return false;
   if (Notification.permission !== "granted") return false;
   const reg = await navigator.serviceWorker?.ready.catch(() => null);
-  if (reg) { await reg.showNotification(titulo, { body: texto, icon: "icons/icon-192.png", vibrate: [200, 100, 200], tag: tipo || "venda" }); }
-  else new Notification(titulo, { body: texto });
+  const opcoes = { body: texto, icon: "icons/icon-192.png", badge: "icons/icon-192.png",
+                   vibrate: [200, 100, 200], tag: tipo || "venda", renotify: true };
+  if (reg) { await reg.showNotification(titulo, opcoes); }
+  else new Notification(titulo, opcoes);
   return true;
 }
+
+// ---------- som da venda (WebAudio, sem arquivo) ----------
+function configSom() {
+  return { ligado: true, tipo: "caixa", volume: 80, ...(lerConfig().som || {}) };
+}
+function tocarSomVenda() {
+  const c = configSom();
+  if (c.ligado && window.SomPablo) SomPablo.tocar(c.tipo, c.volume / 100);
+}
+function preencherFormSom() {
+  const c = configSom();
+  $("#som-ligado").checked = !!c.ligado;
+  $("#som-tipo").value = c.tipo;
+  $("#som-volume").value = c.volume;
+  $("#som-volume-valor").textContent = "· " + c.volume + "%";
+}
+$("#som-volume").addEventListener("input", (e) => {
+  $("#som-volume-valor").textContent = "· " + e.target.value + "%";
+});
+$("#som-tipo").addEventListener("change", (e) => {
+  if (window.SomPablo) SomPablo.tocar(e.target.value, Number($("#som-volume").value) / 100);
+});
+$("#btn-testar-som").addEventListener("click", () => {
+  if (window.SomPablo) SomPablo.tocar($("#som-tipo").value, Number($("#som-volume").value) / 100);
+});
+$("#form-som").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const c = lerConfig();
+  c.som = { ligado: $("#som-ligado").checked, tipo: $("#som-tipo").value,
+            volume: Number($("#som-volume").value) };
+  salvarConfig(c);
+  $("#msg-som").textContent = "Som salvo ✔" + (c.som.ligado ? " Toca quando cair venda." : " Fica desligado.");
+  if (c.som.ligado) tocarSomVenda();
+});
 function estadoNotificacao() {
   const el = $("#estado-notificacao");
   if (!("Notification" in window)) { el.textContent = "Este navegador não suporta notificações."; return; }
@@ -142,7 +180,8 @@ $("#btn-permissao").addEventListener("click", async () => {
 $("#btn-teste-notificacao").addEventListener("click", async () => {
   if (Notification.permission !== "granted") await Notification.requestPermission();
   estadoNotificacao();
-  const ok = await notificarLocal("💰 Venda nova! (teste)", "Acervo do Marceneiro — 17,90€ (ct1). É só um teste.");
+  const ok = await notificarLocal("💰 Venda nova! (teste)",
+    "💵 € 17,90\n🛍️ Acervo do Marceneiro\n📣 Anúncio ct1 · acervo-pt-01\nÉ só um teste.", "teste");
   if (!ok) alert("Permita as notificações primeiro.");
 });
 
@@ -302,6 +341,7 @@ $("#btn-salvar-webhooks").addEventListener("click", () => {
   $("#msg-webhooks").textContent = "Configurações salvas neste celular ✔";
 });
 carregarConfig();
+preencherFormSom();
 
 // ---------- notificações personalizadas ----------
 function configNotificacoes() {

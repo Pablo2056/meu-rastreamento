@@ -12,9 +12,12 @@
 </head>
 <body>
 <header>
-  <div>
-    <h1>📊 Meu Rastreamento</h1>
-    <p id="subtitulo">Vendas, gasto, lucro e ROAS — sem mensalidade</p>
+  <div class="marca">
+    <div class="logo" aria-hidden="true">📊</div>
+    <div>
+      <h1>Meu Rastreamento</h1>
+      <p id="subtitulo">Vendas, gasto, lucro e ROAS — sem mensalidade</p>
+    </div>
   </div>
   <button id="btn-instalar" hidden>Instalar app</button>
 </header>
@@ -101,6 +104,25 @@
     <div class="nota" id="estado-notificacao">Verificando permissão…</div>
     <button id="btn-permissao">Ativar notificações</button>
     <button id="btn-teste-notificacao" class="secundario">Testar notificação agora</button>
+
+    <h3 class="subtitulo-config">🔊 Som da venda</h3>
+    <form id="form-som">
+      <label class="check"><input type="checkbox" id="som-ligado"> Tocar som quando cair venda</label>
+      <label>Som
+        <select id="som-tipo">
+          <option value="caixa">Caixa registradora (cha-ching)</option>
+          <option value="moeda">Moedas caindo</option>
+          <option value="sino">Sino curto</option>
+        </select>
+      </label>
+      <label>Volume <span id="som-volume-valor"></span>
+        <input id="som-volume" type="range" min="0" max="100" step="5">
+      </label>
+      <button type="button" id="btn-testar-som" class="secundario">▶ Ouvir o som</button>
+      <button type="submit">Salvar som</button>
+    </form>
+    <p id="msg-som" class="nota" role="status"></p>
+    <p class="nota">Com o app aberto, toca esse som aqui na hora. Com o app fechado, quem manda no som é o Android: você escolhe o som do app nas configurações do celular.</p>
 
     <h3 class="subtitulo-config">Notificação personalizada</h3>
     <p class="nota">A mensagem muda conforme a venda: primeira do dia, venda boa, venda grande e meta batida têm aviso próprio. Liga e desliga do seu jeito:</p>
@@ -209,14 +231,15 @@
 </main>
 
 <nav>
-  <button data-tela="resumo" class="ativo">Resumo</button>
-  <button data-tela="ofertas">Ofertas</button>
-  <button data-tela="anuncios">Anúncios</button>
-  <button data-tela="registrar">Registrar</button>
-  <button data-tela="ajustes">Ajustes</button>
+  <button data-tela="resumo" class="ativo"><span class="icone">📊</span>Resumo</button>
+  <button data-tela="ofertas"><span class="icone">🛍️</span>Ofertas</button>
+  <button data-tela="anuncios"><span class="icone">📣</span>Anúncios</button>
+  <button data-tela="registrar"><span class="icone">➕</span>Registrar</button>
+  <button data-tela="ajustes"><span class="icone">⚙️</span>Ajustes</button>
 </nav>
 
 <script src="notificacoes.js"></script>
+<script src="som.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

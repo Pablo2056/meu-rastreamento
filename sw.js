@@ -3,13 +3,14 @@
 // 2) Web Push: recebe a notificação de venda enviada pelo servidor (quando existir)
 //    e mostra no celular mesmo com o app fechado.
 
-const CACHE = "rastreamento-pablo-v2";
+const CACHE = "rastreamento-pablo-v3";
 const ARQUIVOS = [
   "./",
   "./index.html",
   "./styles.css",
   "./app.js",
   "./notificacoes.js",
+  "./som.js",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
   "./icons/icon-512.png"
@@ -35,7 +36,7 @@ self.addEventListener("fetch", (e) => {
 });
 
 // --- Web Push (notificação de venda real) ---
-// O servidor envia um JSON assim: { "titulo": "💰 Venda nova!", "texto": "Acervo do Marceneiro — 17,90€ (ct1)", "url": "./index.html" }
+// O servidor envia um JSON assim: { "titulo": "💰 Venda nova!", "texto": "💵 € 17,90\n🛍️ Acervo do Marceneiro", "url": "./index.html" }
 self.addEventListener("push", (e) => {
   let dados = { titulo: "💰 Venda nova!", texto: "Você fez uma venda.", url: "./index.html" };
   try { if (e.data) dados = { ...dados, ...e.data.json() }; } catch (_) {
