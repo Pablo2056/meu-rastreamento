@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2563eb">
+<title>Rastreamento do Pablo</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <div>
+    <h1>📊 Meu Rastreamento</h1>
+    <p id="subtitulo">Vendas, gasto, lucro e ROAS — sem mensalidade</p>
+  </div>
+  <button id="btn-instalar" hidden>Instalar app</button>
+</header>
+
+<div id="aviso-exemplo" class="aviso" hidden>
+  ⚠️ Você está vendo <strong>dados de EXEMPLO</strong>. Não são vendas reais.
+  <button id="btn-limpar-exemplo">Apagar exemplos</button>
+</div>
+
+<main>
+  <!-- RESUMO -->
+  <section id="tela-resumo" class="tela ativa">
+    <div class="cards">
+      <div class="card destaque"><span>Faturamento</span><strong id="m-faturamento">—</strong><small id="m-faturamento-nota">não verificado</small></div>
+      <div class="card"><span>Vendas hoje</span><strong id="m-vendas-hoje">—</strong><small id="m-vendas-nota">não verificado</small></div>
+      <div class="card"><span>Gasto em anúncios</span><strong id="m-gasto">—</strong><small>lançado manualmente</small></div>
+      <div class="card"><span>Lucro</span><strong id="m-lucro">—</strong><small>faturamento − gasto</small></div>
+      <div class="card"><span>ROAS</span><strong id="m-roas">—</strong><small>faturamento ÷ gasto</small></div>
+      <div class="card"><span>Total de vendas</span><strong id="m-total-vendas">—</strong><small id="m-reembolsos">reembolsos: não verificado</small></div>
+    </div>
+
+    <h2>Últimas vendas</h2>
+    <ul id="lista-ultimas" class="lista"></ul>
+    <p id="vazio-resumo" class="vazio">Nenhuma venda registrada ainda. Use a aba <strong>Registrar</strong> para lançar uma venda de teste, ou carregue os exemplos em <strong>Ajustes</strong>.</p>
+  </section>
+
+  <!-- OFERTAS -->
+  <section id="tela-ofertas" class="tela">
+    <h2>Por oferta</h2>
+    <ul id="lista-ofertas" class="lista"></ul>
+    <p class="vazio" id="vazio-ofertas">Sem dados ainda — não verificado.</p>
+    <div class="nota">
+      Ofertas cadastradas: <strong>Acervo do Marceneiro</strong> (Portugal, 17,90€, Cakto — checkout ainda sem link),
+      <strong>PsicoMapa</strong> (Wiven) e <strong>Refrigeração na Prática</strong> (Lastlink, estacionado).
+    </div>
+  </section>
+
+  <!-- ANÚNCIOS / UTM -->
+  <section id="tela-anuncios" class="tela">
+    <h2>Por anúncio (UTM)</h2>
+    <ul id="lista-anuncios" class="lista"></ul>
+    <p class="vazio" id="vazio-anuncios">Sem dados ainda — não verificado.</p>
+
+    <h2>Lançar gasto de anúncio</h2>
+    <form id="form-gasto">
+      <label>Campanha (utm_campaign)<input name="campanha" required placeholder="ex.: acervo-pt-01"></label>
+      <label>Anúncio (utm_content)<input name="conteudo" placeholder="ex.: ct1"></label>
+      <label>Gasto (R$ ou €)<input name="valor" type="number" step="0.01" min="0" required placeholder="0,00"></label>
+      <button type="submit">Salvar gasto</button>
+    </form>
+  </section>
+
+  <!-- REGISTRAR VENDA -->
+  <section id="tela-registrar" class="tela">
+    <h2>Registrar venda (manual / teste)</h2>
+    <p class="nota">Serve para testar o app e a notificação. Quando o webhook do gateway estiver ligado, a venda entra sozinha.</p>
+    <form id="form-venda">
+      <label>Oferta
+        <select name="oferta" required>
+          <option>Acervo do Marceneiro</option>
+          <option>PsicoMapa</option>
+          <option>Refrigeração na Prática</option>
+          <option>Outra</option>
+        </select>
+      </label>
+      <label>Valor líquido recebido<input name="valor" type="number" step="0.01" min="0" required placeholder="17,90"></label>
+      <label>Moeda
+        <select name="moeda"><option>€</option><option>R$</option></select>
+      </label>
+      <label>utm_campaign<input name="campanha" placeholder="ex.: acervo-pt-01"></label>
+      <label>utm_content (anúncio)<input name="conteudo" placeholder="ex.: ct1"></label>
+      <label class="check"><input type="checkbox" name="notificar" checked> Avisar com notificação neste celular</label>
+      <button type="submit">Registrar venda</button>
+    </form>
+    <p id="msg-registro" class="ok" role="status"></p>
+  </section>
+
+  <!-- AJUSTES -->
+  <section id="tela-ajustes" class="tela">
+    <h2>Configurações</h2>
+    <p class="nota">Aqui você mesmo conecta tudo, sem depender de ninguém. Preenche, toca em salvar e pronto. Fica tudo guardado só neste celular.</p>
+
+    <h2>🔔 Notificações</h2>
+    <div class="nota" id="estado-notificacao">Verificando permissão…</div>
+    <button id="btn-permissao">Ativar notificações</button>
+    <button id="btn-teste-notificacao" class="secundario">Testar notificação agora</button>
+    <label style="margin-top:14px">Chave pública VAPID (do seu servidor)
+      <input id="vapid" placeholder="cole aqui a chave pública">
+    </label>
+    <button id="btn-push" class="secundario">Ligar aviso de venda (app fechado)</button>
+    <p id="msg-push" class="nota" role="status"></p>
+
+    <h2>📘 Facebook / Meta Ads</h2>
+    <p class="nota">Conectando aqui, o app puxa o <strong>gasto dos anúncios sozinho</strong>. Sem isso, o gasto continua manual na aba Anúncios.</p>
+    <form id="form-facebook">
+      <label>ID da conta de anúncios
+        <input id="fb-conta" inputmode="numeric" placeholder="ex.: act_123456789 ou só os números">
+      </label>
+      <label>Token de acesso
+        <input id="fb-token" type="password" autocomplete="off" placeholder="cole o token aqui">
+      </label>
+      <button type="submit">Salvar</button>
+      <button type="button" id="btn-fb-testar" class="secundario">Testar conexão</button>
+      <button type="button" id="btn-fb-gasto" class="secundario">Puxar gasto de hoje</button>
+    </form>
+    <p id="msg-facebook" class="nota" role="status"></p>
+    <details class="nota"><summary><strong>Onde pego o token?</strong></summary>
+      <ol>
+        <li>Entra em <strong>developers.facebook.com</strong> e cria um app (tipo Empresa).</li>
+        <li>Em Ferramentas → <strong>Explorador da Graph API</strong>, escolhe seu app.</li>
+        <li>Clica em <strong>Gerar token de acesso</strong> e marca a permissão <strong>ads_read</strong>.</li>
+        <li>Copia o token e cola aqui em cima. O ID da conta você vê no Gerenciador de Anúncios, no topo (começa com act_).</li>
+      </ol>
+      <p>Token de teste dura pouco (horas). Para durar, use token de <strong>usuário do sistema</strong> no Gerenciador de Negócios → Configurações → Usuários do sistema.</p>
+    </details>
+
+    <h2>🔗 Webhooks (venda automática)</h2>
+    <p class="nota">Webhook é o aviso que o gateway manda pro seu servidor quando vende. <strong>Falta publicar o servidor gratuito</strong> (pasta <strong>servidor/</strong>, passo a passo no README dele). Depois é só colar a URL do servidor aqui embaixo e copiar o link de cada gateway.</p>
+
+    <div class="gateway" data-gateway="cakto">
+      <h3>Cakto <small>· Acervo do Marceneiro</small></h3>
+      <label>URL do seu servidor<input class="wh-servidor" placeholder="https://seu-servidor.onrender.com"></label>
+      <label>Link do webhook (copia e cola na Cakto)<input class="wh-url" readonly placeholder="preenche a URL do servidor acima"></label>
+      <button type="button" class="btn-copiar secundario">Copiar link do webhook</button>
+      <label style="margin-top:10px">Chave secreta (opcional)<input class="wh-segredo" type="password" autocomplete="off" placeholder="se você criou uma no servidor"></label>
+      <p class="nota">Na Cakto: seu produto → <strong>Webhooks</strong> → adicionar → cola o link → marca o evento de <strong>compra aprovada</strong> → salvar.</p>
+    </div>
+
+    <div class="gateway" data-gateway="wiven">
+      <h3>Wiven <small>· PsicoMapa</small></h3>
+      <label>URL do seu servidor<input class="wh-servidor" placeholder="https://seu-servidor.onrender.com"></label>
+      <label>Link do webhook (copia e cola na Wiven)<input class="wh-url" readonly placeholder="preenche a URL do servidor acima"></label>
+      <button type="button" class="btn-copiar secundario">Copiar link do webhook</button>
+      <label style="margin-top:10px">Chave secreta (opcional)<input class="wh-segredo" type="password" autocomplete="off" placeholder="se você criou uma no servidor"></label>
+      <p class="nota">Na Wiven: seu produto → <strong>Integrações / Webhooks</strong> → cola o link → evento de <strong>compra aprovada</strong> → salvar.</p>
+    </div>
+
+    <div class="gateway" data-gateway="lastlink">
+      <h3>Lastlink <small>· Refrigeração na Prática</small></h3>
+      <label>URL do seu servidor<input class="wh-servidor" placeholder="https://seu-servidor.onrender.com"></label>
+      <label>Link do webhook (copia e cola na Lastlink)<input class="wh-url" readonly placeholder="preenche a URL do servidor acima"></label>
+      <button type="button" class="btn-copiar secundario">Copiar link do webhook</button>
+      <label style="margin-top:10px">Chave secreta (opcional)<input class="wh-segredo" type="password" autocomplete="off" placeholder="se você criou uma no servidor"></label>
+      <p class="nota">Na Lastlink: seu produto → <strong>Webhooks</strong> → cola o link → evento de <strong>compra aprovada</strong> → salvar.</p>
+    </div>
+    <button id="btn-salvar-webhooks">Salvar configurações de webhook</button>
+    <p id="msg-webhooks" class="nota" role="status"></p>
+
+    <h2>🔒 Segurança</h2>
+    <p class="nota">Seu token do Facebook e suas chaves ficam <strong>só neste celular</strong>. O app só usa o token para falar com o Facebook quando você toca em testar ou puxar o gasto. <strong>Nunca compartilhe</strong> token nem chave secreta com ninguém — quem tem o token mexe na sua conta de anúncios.</p>
+
+    <h2>Dados</h2>
+    <button id="btn-exemplos" class="secundario">Carregar dados de EXEMPLO</button>
+    <button id="btn-apagar" class="perigo">Apagar todos os dados deste celular</button>
+    <p class="nota">Os dados ficam salvos só neste celular. Com o servidor ligado, as vendas chegam pelo webhook e o aviso toca mesmo com o app fechado.</p>
+  </section>
+</main>
+
+<nav>
+  <button data-tela="resumo" class="ativo">Resumo</button>
+  <button data-tela="ofertas">Ofertas</button>
+  <button data-tela="anuncios">Anúncios</button>
+  <button data-tela="registrar">Registrar</button>
+  <button data-tela="ajustes">Ajustes</button>
+</nav>
+
+<script src="app.js"></script>
+</body>
+</html>

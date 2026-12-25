@@ -1,0 +1,72 @@
+// Service worker do app de rastreamento do Pablo.
+// 1) Cache do app para abrir offline / instalável.
+// 2) Web Push: recebe a notificação de venda enviada pelo servidor (quando existir)
+//    e mostra no celular mesmo com o app fechado.
+
+const CACHE = "rastreamento-pablo-v1";
+const ARQUIVOS = [
+  "./",
+  "./index.html",
+  "./styles.css",
+  "./app.js",
+  "./manifest.webmanifest",
+  "./icons/icon-192.png",
+  "./icons/icon-512.png"
+];
+
+self.addEventListener("install", (e) => {
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ARQUIVOS)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener("activate", (e) => {
+  e.waitUntil(
+    caches.keys()
+      .then((chaves) => Promise.all(chaves.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener("fetch", (e) => {
+  if (e.request.method !== "GET") return;
+  e.respondWith(
+    caches.match(e.request).then((cache) => cache || fetch(e.request).catch(() => caches.match("./index.html")))
+  );
+});
+
+// --- Web Push (notificação de venda real) ---
+// O servidor envia um JSON assim: { "titulo": "💰 Venda nova!", "texto": "Acervo do Marceneiro — 17,90€ (ct1)", "url": "./index.html" }
+self.addEventListener("push", (e) => {
+  let dados = { titulo: "💰 Venda nova!", texto: "Você fez uma venda.", url: "./index.html" };
+  try { if (e.data) dados = { ...dados, ...e.data.json() }; } catch (_) {
+    try { dados.texto = e.data.text(); } catch (_) {}
+  }
+  e.waitUntil(
+    self.registration.showNotification(dados.titulo, {
+      body: dados.texto,
+      icon: "icons/icon-192.png",
+      badge: "icons/icon-192.png",
+      vibrate: [200, 100, 200],
+      tag: "venda",
+      data: { url: dados.url || "./index.html" }
+    })
+  );
+});
+
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || "./index.html";
+  e.waitUntil(
+    clients.matchAll({ type: "window", includeUncontrolled: true }).then((janelas) => {
+      for (const janela of janelas) { if ("focus" in janela) return janela.focus(); }
+      return clients.openWindow(url);
+    })
+  );
+});
+
+// Se a assinatura push expirar/trocar, avisa a página para assinar de novo.
+self.addEventListener("pushsubscriptionchange", (e) => {
+  e.waitUntil(
+    clients.matchAll({ type: "window" }).then((janelas) =>
+      janelas.forEach((j) => j.postMessage({ tipo: "push-expirou" })))
+  );
+});
