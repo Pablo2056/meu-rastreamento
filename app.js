@@ -83,8 +83,15 @@ $("#form-venda").addEventListener("submit", async (e) => {
   };
   const d = ler(); d.vendas.push(venda); salvar(d); render(); e.target.reset();
   $("#msg-registro").textContent = "Venda registrada ✔";
-  if (f.get("notificar")) await notificarLocal("💰 Venda nova!",
-    `${venda.oferta} — ${moeda(venda.valor, venda.moeda)}${venda.conteudo ? " (" + venda.conteudo + ")" : ""}`);
+  const cfgNt = configNotificacoes();
+  if (f.get("notificar") && cfgNt.venda) {
+    const doDia = d.vendas.filter((v) => (v.data || "").slice(0, 10) === hoje());
+    const m = NotificacoesPablo.mensagemVenda(venda, {
+      vendasHoje: doDia.length,
+      faturamentoHoje: doDia.reduce((s, v) => s + Number(v.valor || 0), 0)
+    }, cfgNt);
+    await notificarLocal(m.titulo, m.texto, m.tipo);
+  }
 });
 
 $("#form-gasto").addEventListener("submit", (e) => {
@@ -113,11 +120,11 @@ $("#btn-apagar").addEventListener("click", () => { if (confirm("Apagar todos os 
 $("#btn-limpar-exemplo").addEventListener("click", apagar);
 
 // ---------- notificações ----------
-async function notificarLocal(titulo, texto) {
+async function notificarLocal(titulo, texto, tipo) {
   if (!("Notification" in window)) return false;
   if (Notification.permission !== "granted") return false;
   const reg = await navigator.serviceWorker?.ready.catch(() => null);
-  if (reg) { await reg.showNotification(titulo, { body: texto, icon: "icons/icon-192.png", vibrate: [200, 100, 200], tag: "venda" }); }
+  if (reg) { await reg.showNotification(titulo, { body: texto, icon: "icons/icon-192.png", vibrate: [200, 100, 200], tag: tipo || "venda" }); }
   else new Notification(titulo, { body: texto });
   return true;
 }
@@ -295,3 +302,134 @@ $("#btn-salvar-webhooks").addEventListener("click", () => {
   $("#msg-webhooks").textContent = "Configurações salvas neste celular ✔";
 });
 carregarConfig();
+
+// ---------- notificações personalizadas ----------
+function configNotificacoes() {
+  return NotificacoesPablo.comPadrao(lerConfig().notificacoes);
+}
+function preencherFormNotificacoes() {
+  const c = configNotificacoes();
+  $("#nt-venda").checked = !!c.venda;
+  $("#nt-primeira").checked = !!c.primeiraDoDia;
+  $("#nt-meta").checked = !!c.meta;
+  $("#nt-meta-vendas").value = c.metaVendas;
+  $("#nt-meta-fat").value = c.metaFaturamento;
+  $("#nt-venda-boa").value = c.vendaBoa;
+  $("#nt-venda-grande").value = c.vendaGrande;
+  $("#nt-meio-dia").checked = !!c.resumoMeioDia;
+  $("#nt-hora-meio-dia").value = c.horaMeioDia;
+  $("#nt-fim-dia").checked = !!c.resumoFimDia;
+  $("#nt-hora-fim-dia").value = c.horaFimDia;
+  $("#nt-sem-venda").checked = !!c.semVenda;
+  $("#nt-horas-sem-venda").value = c.horasSemVenda;
+}
+$("#form-notificacoes").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const c = lerConfig();
+  c.notificacoes = {
+    venda: $("#nt-venda").checked,
+    primeiraDoDia: $("#nt-primeira").checked,
+    meta: $("#nt-meta").checked,
+    metaVendas: Number($("#nt-meta-vendas").value) || 0,
+    metaFaturamento: Number($("#nt-meta-fat").value) || 0,
+    vendaBoa: Number($("#nt-venda-boa").value) || 50,
+    vendaGrande: Number($("#nt-venda-grande").value) || 100,
+    resumoMeioDia: $("#nt-meio-dia").checked,
+    horaMeioDia: $("#nt-hora-meio-dia").value || "12:00",
+    resumoFimDia: $("#nt-fim-dia").checked,
+    horaFimDia: $("#nt-hora-fim-dia").value || "21:00",
+    semVenda: $("#nt-sem-venda").checked,
+    horasSemVenda: Math.max(1, Number($("#nt-horas-sem-venda").value) || 4)
+  };
+  salvarConfig(c);
+  let extra = "";
+  // Se já tem servidor, manda as preferências pra ele usar no push com app fechado.
+  const servidor = (c.servidor || "").replace(/\/+$/, "");
+  if (servidor) {
+    try {
+      const r = await fetch(servidor + "/config-notificacoes", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(c.notificacoes)
+      });
+      extra = r.ok ? " Também salvei no seu servidor." : " (O servidor não aceitou agora; ficou salvo no celular.)";
+    } catch { extra = " (Servidor não respondeu agora; ficou salvo no celular.)"; }
+  }
+  $("#msg-notificacoes").textContent = "Notificações salvas ✔" + extra;
+});
+preencherFormNotificacoes();
+
+// Testar cada tipo (valores de teste, marcados como teste)
+document.querySelectorAll(".btn-teste-tipo").forEach((b) => b.addEventListener("click", async () => {
+  if ("Notification" in window && Notification.permission !== "granted") await Notification.requestPermission();
+  estadoNotificacao();
+  const cfg = configNotificacoes();
+  const vendaTeste = { oferta: "Acervo do Marceneiro (teste)", moeda: "€", conteudo: "ct1", campanha: "acervo-pt-01" };
+  let m;
+  switch (b.dataset.tipo) {
+    case "boa": m = NotificacoesPablo.mensagemVenda({ ...vendaTeste, valor: cfg.vendaBoa }, { vendasHoje: 3, faturamentoHoje: cfg.vendaBoa + 35.8 }, cfg); break;
+    case "grande": m = NotificacoesPablo.mensagemVenda({ ...vendaTeste, valor: cfg.vendaGrande }, { vendasHoje: 4, faturamentoHoje: cfg.vendaGrande + 53.7 }, cfg); break;
+    case "primeira": m = NotificacoesPablo.mensagemVenda({ ...vendaTeste, valor: 17.9 }, { vendasHoje: 1, faturamentoHoje: 17.9 }, cfg); break;
+    case "meta": {
+      const meta = cfg.metaVendas > 0 ? cfg.metaVendas : 10;
+      m = NotificacoesPablo.mensagemVenda({ ...vendaTeste, valor: 17.9 }, { vendasHoje: meta, faturamentoHoje: meta * 17.9 }, { ...cfg, metaVendas: meta });
+      break;
+    }
+    case "meio-dia": m = NotificacoesPablo.mensagemResumo("meio-dia", statsHoje(), cfg); break;
+    case "fim-dia": m = NotificacoesPablo.mensagemResumo("fim-dia", statsHoje(), cfg); break;
+    case "sem-venda": m = NotificacoesPablo.mensagemSemVenda(cfg.horasSemVenda, ""); break;
+    default: m = NotificacoesPablo.mensagemVenda({ ...vendaTeste, valor: 17.9 }, { vendasHoje: 2, faturamentoHoje: 35.8 }, cfg);
+  }
+  const ok = await notificarLocal(m.titulo, m.texto, "teste-" + m.tipo);
+  if (!ok) alert("Permita as notificações primeiro.");
+}));
+
+function statsHoje() {
+  const d = ler();
+  const doDia = d.vendas.filter((v) => (v.data || "").slice(0, 10) === hoje());
+  const gasto = d.gastos.filter((g) => (g.data || "").slice(0, 10) === hoje())
+    .reduce((s, g) => s + Number(g.valor || 0), 0);
+  return {
+    vendas: doDia.length,
+    faturamento: doDia.reduce((s, v) => s + Number(v.valor || 0), 0),
+    moeda: doDia[0]?.moeda || "R$",
+    gasto: d.gastos.length ? gasto : null
+  };
+}
+
+// Relógio dos resumos e do aviso sem venda (com o app aberto).
+// Com o servidor publicado, ele faz isso mesmo com o app fechado.
+const CHAVE_AVISOS = "rastreamento-pablo-avisos-v1";
+function avisosFeitos() { try { return JSON.parse(localStorage.getItem(CHAVE_AVISOS)) || {}; } catch { return {}; } }
+function marcarAviso(chave) {
+  const a = avisosFeitos(); a[chave] = new Date().toISOString();
+  localStorage.setItem(CHAVE_AVISOS, JSON.stringify(a));
+}
+async function verificarHorarios() {
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  const cfg = configNotificacoes();
+  const agora = new Date();
+  const hhmm = String(agora.getHours()).padStart(2, "0") + ":" + String(agora.getMinutes()).padStart(2, "0");
+  const feitos = avisosFeitos();
+  const jaFez = (tipo) => (feitos[tipo] || "").slice(0, 10) === hoje();
+
+  if (cfg.resumoMeioDia && hhmm >= cfg.horaMeioDia && !jaFez("resumo-meio-dia")) {
+    const m = NotificacoesPablo.mensagemResumo("meio-dia", statsHoje(), cfg);
+    if (await notificarLocal(m.titulo, m.texto, m.tipo)) marcarAviso("resumo-meio-dia");
+  }
+  if (cfg.resumoFimDia && hhmm >= cfg.horaFimDia && !jaFez("resumo-fim-dia")) {
+    const m = NotificacoesPablo.mensagemResumo("fim-dia", statsHoje(), cfg);
+    if (await notificarLocal(m.titulo, m.texto, m.tipo)) marcarAviso("resumo-fim-dia");
+  }
+  if (cfg.semVenda && !jaFez("sem-venda")) {
+    const d = ler();
+    const ultima = d.vendas.length ? new Date(d.vendas[d.vendas.length - 1].data) : null;
+    // Sem nenhuma venda registrada, não fica apitando à toa.
+    if (ultima && (agora - ultima) / 36e5 >= cfg.horasSemVenda) {
+      const m = NotificacoesPablo.mensagemSemVenda(cfg.horasSemVenda,
+        ultima.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }));
+      if (await notificarLocal(m.titulo, m.texto, m.tipo)) marcarAviso("sem-venda");
+    }
+  }
+}
+verificarHorarios();
+setInterval(verificarHorarios, 60 * 1000);

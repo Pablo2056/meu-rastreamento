@@ -3,12 +3,13 @@
 // 2) Web Push: recebe a notificação de venda enviada pelo servidor (quando existir)
 //    e mostra no celular mesmo com o app fechado.
 
-const CACHE = "rastreamento-pablo-v1";
+const CACHE = "rastreamento-pablo-v2";
 const ARQUIVOS = [
   "./",
   "./index.html",
   "./styles.css",
   "./app.js",
+  "./notificacoes.js",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
   "./icons/icon-512.png"
@@ -40,13 +41,14 @@ self.addEventListener("push", (e) => {
   try { if (e.data) dados = { ...dados, ...e.data.json() }; } catch (_) {
     try { dados.texto = e.data.text(); } catch (_) {}
   }
+  if (!dados.texto && dados.corpo) dados.texto = dados.corpo;
   e.waitUntil(
     self.registration.showNotification(dados.titulo, {
       body: dados.texto,
       icon: "icons/icon-192.png",
       badge: "icons/icon-192.png",
       vibrate: [200, 100, 200],
-      tag: "venda",
+      tag: dados.tipo || "venda",
       data: { url: dados.url || "./index.html" }
     })
   );
