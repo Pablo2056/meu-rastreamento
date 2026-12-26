@@ -211,31 +211,43 @@
     <p id="msg-push" class="nota" role="status"></p>
 
     <h2>📘 Facebook / Meta Ads</h2>
-    <p class="nota">Toque em <strong>Conectar Facebook</strong>: o Atomic busca seu perfil e <strong>todas as contas de anúncios</strong> que ele alcança, e você escolhe tocando na conta. Aí as campanhas dela vêm sozinhas.</p>
-    <p class="nota">Sem um app da Meta aprovado, o login direto do Facebook não fecha dentro do Atomic — por isso a conexão é com o token abaixo, uma vez só.</p>
+    <p class="nota">Toque em <strong>Conectar Facebook</strong>: abre a <strong>tela oficial do Facebook</strong> pedindo permissão (igual à UTMify). Você aprova lá, volta pro Atomic e <strong>escolhe a conta</strong> tocando nela. Aí as campanhas dela vêm sozinhas.</p>
+    <label>ID do app da Meta
+      <input id="fb-app-id" inputmode="numeric" autocomplete="off" placeholder="cole o ID do seu app da Meta">
+    </label>
+    <p class="nota">Esse ID fica guardado só neste celular. Sem ele, o Facebook não abre a tela de permissão — aí usa o token de reserva logo abaixo.</p>
+    <button type="button" id="btn-fb-oauth">📘 Conectar Facebook</button>
+    <button type="button" id="btn-fb-gasto" class="secundario">Puxar campanhas da conta escolhida</button>
+    <p id="msg-facebook" class="nota" role="status"></p>
+    <div id="fb-perfis" aria-live="polite"></div>
+    <details class="nota"><summary><strong>Onde pego o ID do app da Meta?</strong></summary>
+      <ol>
+        <li>Entra em <strong>developers.facebook.com</strong> → <strong>Meus apps</strong> → cria um app (tipo Empresa), se ainda não tiver.</li>
+        <li>No painel do app, copia o <strong>ID do app</strong> e cola aqui em cima.</li>
+        <li>Em <strong>Login do Facebook → Configurações</strong>, cola esta URL em <strong>URIs de redirecionamento OAuth válidas</strong>:
+          <input id="fb-redirect-uri" readonly value="" style="margin-top:8px"></li>
+        <li>Volta aqui e toca em <strong>Conectar Facebook</strong>: aprova a permissão na tela do Facebook e escolhe a conta.</li>
+      </ol>
+    </details>
     <form id="form-facebook">
-      <label>Token de acesso do Facebook
-        <input id="fb-token" type="password" autocomplete="off" placeholder="cole o token aqui">
-      </label>
-      <button type="submit" id="btn-fb-conectar">📘 Conectar Facebook</button>
-      <button type="button" id="btn-fb-gasto" class="secundario">Puxar campanhas da conta escolhida</button>
+      <details class="nota" id="fb-token-reserva"><summary><strong>Sem ID do app? Conectar com token (reserva)</strong></summary>
+        <label style="margin-top:10px">Token de acesso do Facebook
+          <input id="fb-token" type="password" autocomplete="off" placeholder="cole o token aqui">
+        </label>
+        <button type="submit" id="btn-fb-conectar" class="secundario">Conectar com token</button>
+        <ol>
+          <li>Em <strong>developers.facebook.com</strong>, no seu app, abre Ferramentas → <strong>Explorador da Graph API</strong>.</li>
+          <li>Clica em <strong>Gerar token de acesso</strong> e marca <strong>ads_read</strong> (contas/campanhas) e <strong>pages_show_list</strong> (suas Páginas).</li>
+          <li>Copia o token, cola aqui e toca em <strong>Conectar com token</strong>. Suas contas aparecem pra você escolher.</li>
+        </ol>
+        <p>Token de teste dura pouco (horas). Para durar, use token de <strong>usuário do sistema</strong> no Gerenciador de Negócios → Configurações → Usuários do sistema.</p>
+      </details>
       <details class="nota" style="margin-top:12px"><summary>Conta escolhida (manual, se precisar)</summary>
         <label style="margin-top:10px">ID da conta de anúncios
           <input id="fb-conta" inputmode="numeric" placeholder="ex.: act_123456789 ou só os números">
         </label>
       </details>
     </form>
-    <p id="msg-facebook" class="nota" role="status"></p>
-    <div id="fb-perfis" aria-live="polite"></div>
-    <details class="nota"><summary><strong>Onde pego o token?</strong></summary>
-      <ol>
-        <li>Entra em <strong>developers.facebook.com</strong> e cria um app (tipo Empresa).</li>
-        <li>Em Ferramentas → <strong>Explorador da Graph API</strong>, escolhe seu app.</li>
-        <li>Clica em <strong>Gerar token de acesso</strong> e marca <strong>ads_read</strong> (contas/campanhas) e <strong>pages_show_list</strong> (suas Páginas).</li>
-        <li>Copia o token, cola aqui em cima e toca em <strong>Conectar Facebook</strong>. Suas contas aparecem pra você escolher — não precisa caçar ID.</li>
-      </ol>
-      <p>Token de teste dura pouco (horas). Para durar, use token de <strong>usuário do sistema</strong> no Gerenciador de Negócios → Configurações → Usuários do sistema.</p>
-    </details>
 
     <h2>🔗 Conexões — venda automática de todos os gateways</h2>
     <p class="nota"><strong>Pra todos:</strong> Cakto, Wiven, Lastlink e Hotmart. Cole a URL do seu servidor uma vez e o app monta <strong>um link pra cada gateway</strong>. Depois é só <strong>copiar o link de cada um e colar lá dentro do gateway</strong> (no produto, em Webhooks). É esse link colado lá que faz a venda cair aqui sozinha. <strong>Falta publicar o servidor gratuito</strong> (pasta <strong>servidor/</strong>, passo a passo no README dele).</p>

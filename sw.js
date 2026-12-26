@@ -3,7 +3,7 @@
 // 2) Web Push: recebe a notificação de venda enviada pelo servidor (quando existir)
 //    e mostra no celular mesmo com o app fechado.
 
-const CACHE = "atomic-v10-facebook-escolher-conta";
+const CACHE = "atomic-v11-facebook-permissao-oauth";
 const ARQUIVOS = [
   "./",
   "./index.html",

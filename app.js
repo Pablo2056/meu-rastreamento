@@ -305,6 +305,8 @@ function carregarConfig() {
   const c = lerConfig();
   $("#fb-conta").value = c.fbConta || "";
   $("#fb-token").value = c.fbToken || "";
+  $("#fb-app-id").value = c.fbAppId || "";
+  $("#fb-redirect-uri").value = fbRedirectUri();
   $("#vapid").value = c.vapid || "";
   document.querySelectorAll(".gateway").forEach((g) => {
     const gw = g.dataset.gateway, dados = (c.webhooks || {})[gw] || {};
@@ -320,7 +322,7 @@ async function fbFetch(url) {
   const j = await r.json().catch(() => ({}));
   if (!r.ok || j.error) {
     const m = (j.error && j.error.message) || ("erro " + r.status);
-    if (/expired|session/i.test(m)) throw new Error("o token venceu. Gera um novo e cola aqui.");
+    if (/expired|session/i.test(m)) throw new Error("a permissão venceu. Toca em Conectar Facebook e aprova de novo.");
     if (/permission|ads_read/i.test(m)) throw new Error("o token não tem permissão de leitura de anúncios (ads_read).");
     throw new Error(m);
   }
@@ -350,7 +352,7 @@ function renderFbPerfis() {
   const paginas = Array.isArray(c.fbPaginas) ? c.fbPaginas : [];
   if (!c.fbToken && !contas.length) {
     caixa.innerHTML = `<div class="fb-vazio"><strong>Nenhuma conta conectada ainda</strong>
-      <p>Cola o token aqui em cima e toca em <b>Conectar Facebook</b> — suas contas e Páginas aparecem aqui pra você escolher.</p></div>`;
+      <p>Toca em <b>Conectar Facebook</b> aqui em cima, aprova a permissão na tela oficial do Facebook — suas contas e Páginas aparecem aqui pra você escolher.</p></div>`;
     return;
   }
   if (!contas.length) {
@@ -406,12 +408,13 @@ function renderFbPerfis() {
     $("#msg-facebook").textContent = "Página marcada: " + (cfg.fbPaginaNome || r.value) + " ✔";
   }));
 }
-async function conectarFacebook() {
-  const msg = $("#msg-facebook"), btn = $("#btn-fb-conectar");
-  const token = $("#fb-token").value.trim();
+async function conectarFacebook(tokenInformado) {
+  const msg = $("#msg-facebook"), btn = $("#btn-fb-conectar"), btnOauth = $("#btn-fb-oauth");
+  const token = String(tokenInformado || $("#fb-token").value).trim();
   if (!token) { msg.textContent = "Cola o token primeiro — o passo a passo tá logo abaixo."; $("#fb-token").focus(); return; }
+  $("#fb-token").value = token;
   const c = lerConfig(); c.fbToken = token; salvarConfig(c);
-  btn.disabled = true; msg.textContent = "Conectando e buscando suas contas…";
+  btn.disabled = true; if (btnOauth) btnOauth.disabled = true; msg.textContent = "Conectando e buscando suas contas…";
   try {
     const [perfil, contas] = await Promise.all([
       fbChamar("me?fields=id,name,picture{url}").catch(() => null),
@@ -439,8 +442,66 @@ async function conectarFacebook() {
   } catch (err) {
     msg.textContent = "❌ Não conectou: " + err.message;
     renderFbPerfis();
-  } finally { btn.disabled = false; }
+  } finally { btn.disabled = false; if (btnOauth) btnOauth.disabled = false; }
 }
+
+// ---------- permissão oficial do Facebook (OAuth, igual à UTMify) ----------
+function fbRedirectUri() { return location.origin + location.pathname; }
+function fbAppIdAtual() {
+  const id = $("#fb-app-id").value.replace(/\D/g, "");
+  const c = lerConfig(); c.fbAppId = id; salvarConfig(c);
+  return id;
+}
+function iniciarOAuthFacebook() {
+  const msg = $("#msg-facebook");
+  const appId = fbAppIdAtual();
+  if (!appId) {
+    msg.textContent = "Pra abrir a tela de permissão do Facebook, cola o ID do app da Meta aqui em cima. Sem ele, usa o token de reserva logo abaixo.";
+    $("#fb-app-id").focus();
+    return;
+  }
+  const state = (crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2));
+  try { sessionStorage.setItem("atomic-fb-oauth-state", state); } catch {}
+  const url = "https://www.facebook.com/v21.0/dialog/oauth?" + new URLSearchParams({
+    client_id: appId,
+    redirect_uri: fbRedirectUri(),
+    response_type: "token",
+    scope: "ads_read,pages_show_list",
+    state,
+    auth_type: "rerequest"
+  });
+  msg.textContent = "Abrindo a tela oficial do Facebook pra você aprovar a permissão…";
+  location.assign(url);
+}
+function capturarRetornoOAuthFacebook() {
+  if (!location.hash || location.hash.length < 2) return false;
+  const params = new URLSearchParams(location.hash.slice(1));
+  const token = params.get("access_token");
+  const erro = params.get("error_description") || params.get("error");
+  if (!token && !erro) return false;
+  // Limpa o hash na hora: token não fica na barra de endereço nem no histórico visível.
+  history.replaceState(null, "", location.pathname + location.search);
+  irPara("ajustes");
+  const msg = $("#msg-facebook");
+  if (erro) { msg.textContent = "❌ O Facebook não autorizou: " + erro; return true; }
+  let stateSalvo = "";
+  try { stateSalvo = sessionStorage.getItem("atomic-fb-oauth-state") || ""; sessionStorage.removeItem("atomic-fb-oauth-state"); } catch {}
+  if (stateSalvo && params.get("state") !== stateSalvo) {
+    msg.textContent = "❌ Retorno do Facebook não conferiu (state diferente). Toca em Conectar Facebook de novo.";
+    return true;
+  }
+  const c = lerConfig();
+  c.fbToken = token;
+  const expira = Number(params.get("expires_in") || 0);
+  c.fbTokenExpiraEm = expira > 0 ? Date.now() + expira * 1000 : 0;
+  salvarConfig(c);
+  $("#fb-token").value = token;
+  msg.textContent = "✅ Permissão aprovada no Facebook! Buscando suas contas pra você escolher…";
+  conectarFacebook(token);
+  return true;
+}
+$("#fb-app-id").addEventListener("input", fbAppIdAtual);
+$("#btn-fb-oauth").addEventListener("click", iniciarOAuthFacebook);
 $("#form-facebook").addEventListener("submit", (e) => { e.preventDefault(); conectarFacebook(); });
 $("#btn-fb-gasto").addEventListener("click", async () => {
   const c = lerConfig();
@@ -477,6 +538,7 @@ $("#btn-salvar-webhooks").addEventListener("click", () => {
 });
 carregarConfig();
 renderFbPerfis();
+capturarRetornoOAuthFacebook();
 preencherFormSom();
 
 // ---------- notificações personalizadas ----------
