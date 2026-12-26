@@ -14,8 +14,8 @@ body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;c
 header{padding:18px 20px 10px;display:flex;justify-content:space-between;align-items:center;gap:12px;position:sticky;top:0;z-index:5;
   background:rgba(5,11,24,.82);backdrop-filter:blur(12px)}
 header .marca{display:flex;align-items:center;gap:12px;min-width:0}
-header .logo{width:44px;height:44px;flex:0 0 44px;border-radius:50%;display:grid;place-items:center;font-size:24px;color:#fff;
-  background:radial-gradient(circle at 35% 30%,#93c5fd,#3b82f6 55%,#1e40af);box-shadow:0 0 22px rgba(37,99,235,.65)}
+header .logo{width:44px;height:44px;flex:0 0 44px;border-radius:12px;display:block;object-fit:cover;
+  box-shadow:0 0 22px rgba(37,99,235,.65)}
 header h1{font-size:22px;margin:0;letter-spacing:-.02em;line-height:1.1}
 header p{margin:2px 0 0;font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .header-acoes{display:flex;gap:8px;align-items:center}
@@ -155,14 +155,7 @@ details.nota ol{margin:10px 0;padding-left:20px;line-height:1.65}
 .grade-testes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .grade-testes button{margin-top:0;font-size:14px;padding:13px 8px}
 
-/* ---------- Atomic: login, filtros e painel do vídeo ---------- */
-body.bloqueado header,body.bloqueado main,body.bloqueado nav,body.bloqueado .aviso{filter:blur(10px);pointer-events:none;user-select:none}
-#tela-login{position:fixed;inset:0;z-index:50;display:none;place-items:center;padding:20px;background:radial-gradient(700px 420px at 50% 0%,#0f346e,#050b18 70%)}
-body.bloqueado #tela-login{display:grid}
-.login-card{width:100%;max-width:390px;background:rgba(15,23,42,.96);border:1px solid var(--borda);border-radius:30px;padding:28px 24px;box-shadow:0 30px 70px -20px rgba(37,99,235,.65);text-align:center}
-.login-card .logo{width:72px;height:72px;margin:0 auto 14px;border-radius:50%;display:grid;place-items:center;font-size:40px;background:radial-gradient(circle at 35% 30%,#93c5fd,#3b82f6 55%,#1e40af);box-shadow:0 0 34px rgba(37,99,235,.8)}
-.login-card h2{margin:0;font-size:30px}.login-card p{color:var(--muted);font-size:14px;line-height:1.55}
-.login-card form{background:none;border:0;box-shadow:none;padding:8px 0 0;text-align:left}
+/* ---------- Atomic: filtros e painel do vídeo ---------- */
 .saudacao{font-size:13px;color:var(--muted);margin:2px 2px 0}.saudacao strong{display:block;color:#fff;font-size:25px;letter-spacing:-.02em}
 .icones-topo{display:flex;gap:8px}.icones-topo button{width:42px;height:42px;border-radius:50%;padding:0;background:var(--cartao2);border:1px solid var(--borda);box-shadow:none;font-size:17px}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 8px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}

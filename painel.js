@@ -1,7 +1,7 @@
 "use strict";
 /* Atomic — telas/funções inspiradas na estrutura do painel de referência:
    filtros, meta do mês, atalhos, métricas, insights, funil, campanhas,
-   vendas por status, horários/criativos e login local. Sem dados de terceiros. */
+   vendas por status e horários/criativos. Sem login: abre direto no painel. Sem dados de terceiros. */
 (function () {
   const $ = (s) => document.querySelector(s);
   const CHAVE = "rastreamento-pablo-v1", CFG = "rastreamento-pablo-config-v1", CONTA = "atomic-conta-v1";
@@ -326,53 +326,9 @@
       </div>`;
   }
 
-  // ---------- login local ----------
+  // ---------- sem login: abre direto no painel ----------
+  // A conta antiga (se existir) nao e apagada; so serve pra saudacao com o nome.
   function contaSalva() { try { return JSON.parse(localStorage.getItem(CONTA)); } catch { return null; } }
-  async function hashSenha(senha, sal) {
-    const texto = sal + ":" + senha;
-    if (crypto?.subtle) {
-      const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(texto));
-      return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
-    }
-    let h = 0; for (const c of texto) h = ((h << 5) - h + c.charCodeAt(0)) | 0;
-    return "simples-" + h;
-  }
-  function mostrarLogin() {
-    const conta = contaSalva();
-    document.body.classList.add("bloqueado");
-    $("#login-confirma-wrap").hidden = !!conta;
-    $("#btn-login").textContent = conta ? "Entrar" : "Criar minha conta";
-    $("#login-texto").textContent = conta ? "Entre com seu usuário e senha." : "Primeiro acesso: crie seu usuário e senha do Atomic.";
-    if (conta) $("#login-usuario").value = conta.usuario;
-    $("#conta-info").textContent = conta ? `Usuário: ${conta.usuario}` : "Nenhuma conta criada ainda.";
-  }
-  function desbloquear() {
-    document.body.classList.remove("bloqueado");
-    sessionStorage.setItem("atomic-sessao", "1");
-    const conta = contaSalva();
-    $("#conta-info").textContent = conta ? `Usuário: ${conta.usuario}` : "—";
-    render(ler());
-  }
-  $("#form-login").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const usuario = $("#login-usuario").value.trim(), senha = $("#login-senha").value;
-    const conta = contaSalva(), msg = $("#msg-login");
-    if (!conta) {
-      if (senha !== $("#login-confirma").value) { msg.textContent = "As senhas não batem. Confere e tenta de novo."; return; }
-      if (senha.length < 4) { msg.textContent = "Senha muito curta: usa pelo menos 4 caracteres."; return; }
-      const sal = Math.random().toString(36).slice(2) + Date.now().toString(36);
-      localStorage.setItem(CONTA, JSON.stringify({ usuario, sal, hash: await hashSenha(senha, sal) }));
-      msg.textContent = "Conta criada ✔";
-      desbloquear(); return;
-    }
-    if (usuario === conta.usuario && await hashSenha(senha, conta.sal) === conta.hash) { msg.textContent = ""; desbloquear(); }
-    else msg.textContent = "Usuário ou senha errados.";
-  });
-  $("#btn-bloquear").addEventListener("click", () => { sessionStorage.removeItem("atomic-sessao"); mostrarLogin(); });
-  $("#btn-trocar-senha").addEventListener("click", () => {
-    if (!confirm("Trocar usuário e senha? Você vai criar uma conta nova neste celular.")) return;
-    localStorage.removeItem(CONTA); sessionStorage.removeItem("atomic-sessao"); mostrarLogin();
-  });
 
   // ---------- topo / regras ----------
   $("#btn-olho").addEventListener("click", () => document.body.classList.toggle("valores-ocultos"));
@@ -393,7 +349,5 @@
   });
 
   window.AtomicPainel = { render };
-  if (contaSalva() && sessionStorage.getItem("atomic-sessao")) desbloquear();
-  else mostrarLogin();
   render(ler());
 })();
