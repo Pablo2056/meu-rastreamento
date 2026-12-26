@@ -267,8 +267,8 @@
     const token = String(cfg.fbToken || "").trim();
     if (!conta || !token) {
       msgCamp = token
-        ? "Facebook conectado — falta escolher a conta: Ajustes → Facebook, toca numa conta da lista."
-        : "Conecte o Facebook primeiro: Ajustes → Facebook, cola o token, toca em Conectar e escolhe sua conta na lista.";
+        ? "Meta Ads conectado — falta escolher a conta: Ajustes → Meta Ads, toca numa conta da lista."
+        : "Toca em Conectar no Meta Ads aqui em cima, permite lá no Meta e escolhe sua conta na volta.";
       render(ler());
       if (mostrarMsg) { irPara("ajustes"); setTimeout(() => $("#form-facebook")?.scrollIntoView({ behavior: "smooth" }), 60); }
       return;
@@ -375,8 +375,8 @@
   function renderCampanhas(listaAnuncios, moeda, aprovadas, gastos) {
     const d = ler(), cfg = lerCfg();
     const conectado = !!(String(cfg.fbConta || "").trim() && String(cfg.fbToken || "").trim());
-    const rotuloFb = conectado ? "📘 Puxar campanhas do Facebook"
-      : String(cfg.fbToken || "").trim() ? "📘 Escolher conta do Facebook" : "📘 Conectar Facebook";
+    const rotuloFb = conectado ? "📘 Puxar campanhas do Meta Ads"
+      : String(cfg.fbToken || "").trim() ? "📘 Escolher conta do Meta Ads" : "";
     const lista = agregarCampanhas(aprovadas || [], gastos || []);
     const totalCampanhas = agregarCampanhas(aprovadas || [], gastos || []).length;
     const filtrada = lista.filter((a) => (!soAtivos || a.ativo) &&
@@ -406,8 +406,10 @@
       </div>`;
     $("#painel-campanhas").innerHTML = `
       <div class="camp-acoes">
-        <button type="button" id="btn-puxar-fb" class="secundario" style="margin:0">${rotuloFb}</button>
+        <button type="button" id="btn-conectar-meta-ads" class="btn-meta-ads" style="margin:0">📘 Conectar no Meta Ads</button>
+        ${rotuloFb ? `<button type="button" id="btn-puxar-fb" class="secundario" style="margin:0">${rotuloFb}</button>` : ""}
       </div>
+      <p class="nota" style="margin-top:10px">Toca, abre o <strong>Meta</strong>, você <strong>permite</strong> lá e volta pro Atomic pra escolher a conta.</p>
       ${cfg.fbAtualizado ? `<p class="nota" style="margin-top:10px">Facebook atualizado em ${new Date(cfg.fbAtualizado).toLocaleString("pt-BR")} · gasto de ${esc(cfg.fbPeriodo || "")}. Trocou o período nos filtros? Puxa de novo.</p>` : ""}
       ${msgCamp ? `<p class="nota" style="margin-top:10px" role="status">${esc(msgCamp)}</p>` : ""}
       <div class="abas-camp" style="margin-top:14px">
@@ -427,14 +429,21 @@
         <div class="vazio vazio-camp">
           <span class="vazio-icone">📣</span>
           <strong>Nenhuma campanha ainda</strong>
-          <p>Conecte o Facebook em Ajustes e escolha a conta — as campanhas aparecem aqui sozinhas.</p>
+          <p>Toca em <strong>Conectar no Meta Ads</strong> aqui em cima, permite lá no Meta e escolhe a conta — as campanhas aparecem aqui sozinhas.</p>
         </div>`}
       </div>
       <p class="nota">Venda liga na campanha pelo <strong>utm_campaign</strong> (nome ou ID da campanha do Facebook). Pausar aqui é só <strong>neste app</strong>; no Meta de verdade, pelo Gerenciador de Anúncios.</p>`;
     document.querySelectorAll("[data-aba]").forEach((b) => b.onclick = () => { abaCamp = b.dataset.aba; render(ler()); });
     $("#busca-camp").oninput = (e) => { buscaCamp = e.target.value.toLowerCase(); const v = e.target.value; render(ler()); const i = $("#busca-camp"); i.focus(); i.setSelectionRange(v.length, v.length); };
     $("#so-ativos").onchange = (e) => { soAtivos = e.target.checked; render(ler()); };
-    $("#btn-puxar-fb").onclick = () => puxarCampanhasFacebook(true);
+    $("#btn-conectar-meta-ads").onclick = () => {
+      // Abre direto a permissão oficial do Meta; sem ID do app salvo, o fluxo
+      // leva ao campo do ID nos Ajustes (sem tela morta).
+      if (window.AtomicMetaAds?.conectar) AtomicMetaAds.conectar();
+      else { irPara("ajustes"); setTimeout(() => $("#fb-app-id")?.focus(), 60); }
+    };
+    const btnPuxar = $("#btn-puxar-fb");
+    if (btnPuxar) btnPuxar.onclick = () => puxarCampanhasFacebook(true);
     $("#btn-csv").onclick = async () => {
       const csv = ["campanha;status;gasto;cliques;impressoes;vendas;faturamento;lucro;roas;cpa",
         ...filtrada.map((a) => [a.nome, statusTxt(a), a.gasto, a.cliques, a.impressoes, a.vendas, a.faturamento,

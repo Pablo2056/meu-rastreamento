@@ -304,7 +304,7 @@ async function fbFetch(url) {
   const j = await r.json().catch(() => ({}));
   if (!r.ok || j.error) {
     const m = (j.error && j.error.message) || ("erro " + r.status);
-    if (/expired|session/i.test(m)) throw new Error("a permissão venceu. Toca em Conectar Facebook e aprova de novo.");
+    if (/expired|session/i.test(m)) throw new Error("a permissão venceu. Toca em Conectar no Meta Ads e aprova de novo.");
     if (/permission|ads_read/i.test(m)) throw new Error("o token não tem permissão de leitura de anúncios (ads_read).");
     throw new Error(m);
   }
@@ -334,12 +334,12 @@ function renderFbPerfis() {
   const paginas = Array.isArray(c.fbPaginas) ? c.fbPaginas : [];
   if (!c.fbToken && !contas.length) {
     caixa.innerHTML = `<div class="fb-vazio"><strong>Nenhuma conta conectada ainda</strong>
-      <p>Toca em <b>Conectar Facebook</b> aqui em cima, aprova a permissão na tela oficial do Facebook — suas contas e Páginas aparecem aqui pra você escolher.</p></div>`;
+      <p>Toca em <b>Conectar no Meta Ads</b> aqui em cima, aprova a permissão na tela oficial do Facebook — suas contas e Páginas aparecem aqui pra você escolher.</p></div>`;
     return;
   }
   if (!contas.length) {
     caixa.innerHTML = `<div class="fb-vazio"><strong>Token salvo, contas ainda não buscadas</strong>
-      <p>Toca em <b>Conectar Facebook</b> pra buscar todas as contas que seu perfil alcança.</p></div>`;
+      <p>Toca em <b>Conectar no Meta Ads</b> pra buscar todas as contas que seu perfil alcança.</p></div>`;
     return;
   }
   const escolhida = fbContaNormalizada(c.fbConta);
@@ -438,8 +438,16 @@ function iniciarOAuthFacebook() {
   const msg = $("#msg-facebook");
   const appId = fbAppIdAtual();
   if (!appId) {
-    msg.textContent = "Pra abrir a tela de permissão do Facebook, cola o ID do app da Meta aqui em cima. Sem ele, usa o token de reserva logo abaixo.";
-    $("#fb-app-id").focus();
+    // Sem ID salvo não tem tela morta: leva direto ao campo, com 1 linha de explicação.
+    irPara("ajustes");
+    msg.textContent = "Falta só o ID do app da Meta aqui embaixo: cola ele e toca em Conectar no Meta Ads de novo pra abrir a permissão do Meta.";
+    const campo = $("#fb-app-id");
+    campo.classList.add("campo-destaque");
+    setTimeout(() => {
+      campo.scrollIntoView({ behavior: "smooth", block: "center" });
+      campo.focus({ preventScroll: true });
+    }, 60);
+    setTimeout(() => campo.classList.remove("campo-destaque"), 2600);
     return;
   }
   const state = (crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2));
@@ -452,9 +460,11 @@ function iniciarOAuthFacebook() {
     state,
     auth_type: "rerequest"
   });
-  msg.textContent = "Abrindo a tela oficial do Facebook pra você aprovar a permissão…";
+  msg.textContent = "Abrindo o Meta pra você permitir…";
   location.assign(url);
 }
+// Botão "Conectar no Meta Ads" da aba Campanhas (painel.js) usa o mesmo fluxo.
+window.AtomicMetaAds = { conectar: iniciarOAuthFacebook };
 function capturarRetornoOAuthFacebook() {
   if (!location.hash || location.hash.length < 2) return false;
   const params = new URLSearchParams(location.hash.slice(1));
@@ -469,7 +479,7 @@ function capturarRetornoOAuthFacebook() {
   let stateSalvo = "";
   try { stateSalvo = sessionStorage.getItem("atomic-fb-oauth-state") || ""; sessionStorage.removeItem("atomic-fb-oauth-state"); } catch {}
   if (stateSalvo && params.get("state") !== stateSalvo) {
-    msg.textContent = "❌ Retorno do Facebook não conferiu (state diferente). Toca em Conectar Facebook de novo.";
+    msg.textContent = "❌ Retorno do Facebook não conferiu (state diferente). Toca em Conectar no Meta Ads de novo.";
     return true;
   }
   const c = lerConfig();
@@ -478,7 +488,7 @@ function capturarRetornoOAuthFacebook() {
   c.fbTokenExpiraEm = expira > 0 ? Date.now() + expira * 1000 : 0;
   salvarConfig(c);
   $("#fb-token").value = token;
-  msg.textContent = "✅ Permissão aprovada no Facebook! Buscando suas contas pra você escolher…";
+  msg.textContent = "✅ Permissão aprovada no Meta! Buscando suas contas pra você escolher…";
   conectarFacebook(token);
   return true;
 }
@@ -487,7 +497,7 @@ $("#btn-fb-oauth").addEventListener("click", iniciarOAuthFacebook);
 $("#form-facebook").addEventListener("submit", (e) => { e.preventDefault(); conectarFacebook(); });
 $("#btn-fb-gasto").addEventListener("click", async () => {
   const c = lerConfig();
-  if (!c.fbToken || !c.fbConta) { $("#msg-facebook").textContent = "Conecta o Facebook e escolhe uma conta primeiro 👇"; renderFbPerfis(); return; }
+  if (!c.fbToken || !c.fbConta) { $("#msg-facebook").textContent = "Toca em Conectar no Meta Ads, permite lá no Meta e escolhe uma conta primeiro 👇"; renderFbPerfis(); return; }
   if (window.AtomicPainel?.puxarCampanhasFacebook) await AtomicPainel.puxarCampanhasFacebook(true);
 });
 
