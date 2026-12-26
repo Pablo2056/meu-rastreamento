@@ -17,7 +17,7 @@
   const platDe = (v) => v.plataforma || ({ "Acervo do Marceneiro": "Cakto", "PsicoMapa": "Wiven", "Refrigeração na Prática": "Lastlink" }[v.oferta] || "Outra");
 
   const filtros = Object.assign({ periodo: "hoje", plataforma: "todas", produto: "todos", inicio: "", fim: "" }, lerCfg().filtros || {});
-  let abaCamp = "anuncios", buscaCamp = "", soAtivos = false, statusVenda = "todas";
+  let abaCamp = "campanhas", buscaCamp = "", soAtivos = false, statusVenda = "todas";
   const COLUNAS = [["veiculacao","Veiculação"],["gasto","Gasto"],["lucro","Lucro"],["roas","ROAS"],["vendas","Vendas"],["cpa","CPA"],["faturamento","Faturamento"],["diagnostico","Diagnóstico"],["margem","Margem"],["roi","ROI"],["ctr","CTR"],["cpc","CPC"],["cpm","CPM"],["frequencia","Frequência"],["hook","Hook"],["cliques","Cliques"],["pagina","Página"],["checkout","Checkout (IC)"],["custoIc","Custo/IC"],["paginaIc","Página→IC"],["convPagina","Conv. página"],["orderbumps","Order bumps"],["upsells","Upsells"]];
   let colunas = lerCfg().colunas || ["gasto","lucro","roas","vendas","cpa","faturamento","diagnostico","margem","ctr","pagina","checkout","custoIc","orderbumps","upsells"];
 
@@ -82,7 +82,7 @@
     const anteriores = vendasAnt.filter((v) => statusDe(v) === "aprovada");
     const campanhasVendas = new Set(aprovadas.map((v) => v.campanha).filter(Boolean));
     const gastos = (d.gastos || []).filter((g) => noPeriodo(g, ini, fim)
-      && (filtros.produto === "todos" || campanhasVendas.has(g.campanha) || g.origem === "meta"));
+      && (filtros.produto === "todos" || campanhasVendas.has(g.campanha) || String(g.origem || "").startsWith("meta")));
     const moeda = aprovadas[0]?.moeda || (filtros.produto === "Acervo do Marceneiro" ? "€" : "R$");
     const faturamento = soma(aprovadas, (v) => v.valor);
     const fatAnterior = soma(anteriores, (v) => v.valor);
@@ -221,74 +221,239 @@
       irPara(b.dataset.atalho);
     });
 
-    renderCampanhas(listaAnuncios, moeda);
+    renderCampanhas(listaAnuncios, moeda, aprovadas, gastos);
     renderVendas(vendas, moeda);
     renderHorariosPainel(d);
   }
 
-  function renderCampanhas(lista, moeda) {
-    const d = ler();
-    const campanhas = new Set((d.gastos || []).map((g) => g.campanha).filter(Boolean));
-    const conjuntos = new Set((d.gastos || []).map((g) => g.conjunto).filter(Boolean));
-    const filtrada = lista.filter((a) => (!soAtivos || a.ativo) && (!buscaCamp || (a.nome + a.campanha).toLowerCase().includes(buscaCamp)));
-    const valorColuna = (a, c) => ({
-      veiculacao: a.ativo ? "Ativo" : "Pausado", gasto: fmt(a.gasto, moeda), lucro: fmt(a.lucro, moeda),
-      roas: a.gasto > 0 ? vezes(a.faturamento / a.gasto) : "—", vendas: a.vendas,
-      cpa: a.vendas && a.gasto ? fmt(a.gasto / a.vendas, moeda) : "—", faturamento: fmt(a.faturamento, moeda),
-      diagnostico: a.diagnostico, margem: a.faturamento ? pct(a.lucro / a.faturamento * 100) : "—",
-      roi: a.gasto ? pct(a.lucro / a.gasto * 100) : "—", ctr: a.impressoes ? pct(a.cliques / a.impressoes * 100) : "—",
-      cpc: a.cliques ? fmt(a.gasto / a.cliques, moeda) : "—", cpm: a.impressoes ? fmt(a.gasto / a.impressoes * 1000, moeda) : "—",
-      frequencia: "—", hook: a.hook ? pct(a.hook) : "—", cliques: a.cliques, pagina: a.visitas,
-      checkout: a.ics, custoIc: a.ics ? fmt(a.gasto / a.ics, moeda) : "—",
-      paginaIc: a.visitas ? pct(a.ics / a.visitas * 100) : "—", convPagina: a.visitas ? pct(a.vendas / a.visitas * 100) : "—",
-      orderbumps: a.bumps, upsells: a.upsells
-    }[c]);
+  // ---------- Campanhas: lista clara + Facebook real ----------
+  let msgCamp = "", puxandoFb = false;
+  const normNome = (t) => String(t || "").trim().toLowerCase();
+  const periodoFb = () => {
+    const mapa = { hoje: "today", ontem: "yesterday", "7": "last_7d", "14": "last_14d", "30": "last_30d", mes: "this_month" };
+    if (filtros.periodo === "personalizado" && filtros.inicio && filtros.fim)
+      return "time_range=" + encodeURIComponent(JSON.stringify({ since: filtros.inicio, until: filtros.fim }));
+    return "date_preset=" + (mapa[filtros.periodo] || "today");
+  };
+  const rotuloPeriodo = () => ({ hoje: "hoje", ontem: "ontem", "7": "últimos 7 dias", "14": "últimos 14 dias", "30": "últimos 30 dias", mes: "este mês", personalizado: "período escolhido" }[filtros.periodo] || "hoje");
+
+  async function fbGet(url) {
+    const r = await fetch(url);
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || j.error) {
+      const m = (j.error && j.error.message) || ("erro " + r.status);
+      if (/expired|session/i.test(m)) throw new Error("o token venceu. Gera um novo em Ajustes → Facebook.");
+      if (/permission|ads_read/i.test(m)) throw new Error("o token não tem permissão de leitura de anúncios (ads_read).");
+      throw new Error(m);
+    }
+    return j;
+  }
+  async function fbListar(conta, token, caminho) {
+    let url = "https://graph.facebook.com/v21.0/" + conta + caminho +
+      (caminho.includes("?") ? "&" : "?") + "access_token=" + encodeURIComponent(token);
+    const itens = [];
+    for (let pagina = 0; pagina < 5 && url; pagina++) {
+      const j = await fbGet(url);
+      itens.push(...(j.data || []));
+      url = j.paging?.next || "";
+    }
+    return itens;
+  }
+
+  async function puxarCampanhasFacebook(mostrarMsg) {
+    if (puxandoFb) return;
+    const cfg = lerCfg();
+    const conta = String(cfg.fbConta || "").trim().replace(/^act_/i, "").replace(/\D/g, "");
+    const token = String(cfg.fbToken || "").trim();
+    if (!conta || !token) {
+      msgCamp = "Conecte o Facebook primeiro: Ajustes → Facebook / Meta Ads, cole o ID da conta e o token e salve.";
+      render(ler());
+      if (mostrarMsg) { irPara("ajustes"); setTimeout(() => $("#form-facebook")?.scrollIntoView({ behavior: "smooth" }), 60); }
+      return;
+    }
+    puxandoFb = true;
+    msgCamp = "Puxando suas campanhas do Facebook (" + rotuloPeriodo() + ")…";
+    render(ler());
+    try {
+      const [campanhasFb, insights] = await Promise.all([
+        fbListar("act_" + conta, token, "/campaigns?fields=name,effective_status,status&limit=200"),
+        fbListar("act_" + conta, token, "/insights?level=campaign&fields=campaign_id,campaign_name,spend,clicks,inline_link_clicks,impressions&limit=200&" + periodoFb())
+      ]);
+      const porId = new Map(insights.map((i) => [String(i.campaign_id), i]));
+      const lista = campanhasFb.map((c) => {
+        const i = porId.get(String(c.id)) || {};
+        return { id: String(c.id), nome: c.name || i.campaign_name || ("Campanha " + c.id),
+          status: c.effective_status || c.status || "",
+          gasto: Number(i.spend || 0), cliques: Number(i.inline_link_clicks ?? i.clicks ?? 0),
+          impressoes: Number(i.impressions || 0) };
+      });
+      // Insights de campanha que não veio na lista (ex.: apagada) também entra.
+      for (const i of insights) if (!lista.some((c) => c.id === String(i.campaign_id)))
+        lista.push({ id: String(i.campaign_id), nome: i.campaign_name || ("Campanha " + i.campaign_id), status: "",
+          gasto: Number(i.spend || 0), cliques: Number(i.inline_link_clicks ?? i.clicks ?? 0), impressoes: Number(i.impressions || 0) });
+
+      const cfg2 = lerCfg();
+      cfg2.fbCampanhas = lista;
+      cfg2.fbAtualizado = new Date().toISOString();
+      cfg2.fbPeriodo = rotuloPeriodo();
+      salvarCfg(cfg2);
+
+      // Gasto do Facebook entra como gasto da campanha (substitui o total antigo,
+      // pra não contar duas vezes). Vendas salvas não são tocadas.
+      const d = ler();
+      d.gastos = (d.gastos || []).filter((g) => g.origem !== "meta" && g.origem !== "meta-campanha");
+      const agora = new Date().toISOString();
+      for (const c of lista) if (c.gasto > 0 || c.cliques > 0 || c.impressoes > 0)
+        d.gastos.push({ campanha: c.nome, conteudo: "", valor: c.gasto, cliques: c.cliques,
+          impressoes: c.impressoes, visitas: 0, ics: 0, conjunto: "", ativo: c.status === "ACTIVE",
+          origem: "meta-campanha", metaId: c.id, data: agora });
+      localStorage.setItem(CHAVE, JSON.stringify(d));
+      const comGasto = lista.filter((c) => c.gasto > 0).length;
+      msgCamp = "✅ " + lista.length + " campanha(s) do Facebook puxada(s) (" + rotuloPeriodo() + "), " +
+        comGasto + " com gasto. Vendas ligam pelo utm_campaign com o nome da campanha.";
+    } catch (err) {
+      msgCamp = "❌ Não deu pra puxar do Facebook: " + err.message;
+    } finally {
+      puxandoFb = false;
+      render(ler());
+    }
+  }
+
+  function agregarCampanhas(aprovadas, gastos) {
+    const cfg = lerCfg();
+    const fbLista = cfg.fbCampanhas || [];
+    // utm_campaign pode vir com o nome ou com o ID da campanha do Facebook.
+    const nomePorUtm = new Map();
+    for (const c of fbLista) { nomePorUtm.set(normNome(c.nome), c.nome); nomePorUtm.set(String(c.id), c.nome); }
+    const chaveGasto = (g) => abaCamp === "conjuntos" ? (g.conjunto || "sem conjunto")
+      : abaCamp === "anuncios" ? (g.conteudo || g.campanha || "sem anúncio")
+      : (g.campanha || "sem campanha");
+    const chaveVenda = (v) => abaCamp === "conjuntos" ? null
+      : abaCamp === "anuncios" ? (v.conteudo || "sem anúncio")
+      : (nomePorUtm.get(normNome(v.campanha)) || nomePorUtm.get(String(v.campanha || "")) || v.campanha || "sem campanha");
+    const mapa = new Map();
+    const pega = (nome) => {
+      const a = mapa.get(nome) || { nome, campanha: "", conjunto: "", gasto: 0, cliques: 0, impressoes: 0,
+        visitas: 0, ics: 0, vendas: 0, faturamento: 0, bumps: 0, upsells: 0,
+        ativo: true, statusFb: "", fonte: "", moeda: "" };
+      mapa.set(nome, a); return a;
+    };
+    if (abaCamp === "campanhas") for (const c of fbLista) {
+      const a = pega(c.nome);
+      a.statusFb = c.status; a.ativo = c.status === "ACTIVE"; a.fonte = "Facebook";
+      // Campanha sem gasto no período continua aparecendo (gasto 0 de verdade).
+      if (!gastos.some((g) => g.origem === "meta-campanha" && String(g.metaId) === c.id)) {
+        a.gasto += Number(c.gasto || 0); a.cliques += Number(c.cliques || 0); a.impressoes += Number(c.impressoes || 0);
+      }
+    }
+    for (const g of gastos) {
+      const a = pega(chaveGasto(g));
+      a.campanha = g.campanha || a.campanha; a.conjunto = g.conjunto || a.conjunto;
+      a.gasto += Number(g.valor || 0); a.cliques += Number(g.cliques || 0);
+      a.impressoes += Number(g.impressoes || 0); a.visitas += Number(g.visitas || 0); a.ics += Number(g.ics || 0);
+      if (g.origem === "meta-campanha") { a.fonte = "Facebook"; a.ativo = g.ativo !== false; }
+      else if (!a.fonte) a.fonte = "gasto lançado";
+      if (g.ativo === false && g.origem !== "meta-campanha") a.ativo = false;
+    }
+    for (const v of aprovadas) {
+      const k = chaveVenda(v); if (!k) continue;
+      const a = pega(k);
+      a.campanha = a.campanha || v.campanha || "";
+      a.vendas++; a.faturamento += Number(v.valor || 0); a.moeda = v.moeda || a.moeda;
+      if (v.tipo === "orderbump") a.bumps++; if (v.tipo === "upsell") a.upsells++;
+      if (!a.fonte) a.fonte = "vendas (utm)";
+    }
+    return [...mapa.values()].map((a) => {
+      const lucro = a.faturamento - a.gasto;
+      return { ...a, lucro,
+        diagnostico: a.gasto === 0 && a.vendas === 0 ? "Sem gasto no período" : lucro > 0 ? "No lucro" : a.vendas === 0 ? "Gastou sem vender" : "Prejuízo" };
+    }).sort((x, y) => y.gasto - x.gasto || y.faturamento - x.faturamento);
+  }
+
+  function renderCampanhas(listaAnuncios, moeda, aprovadas, gastos) {
+    const d = ler(), cfg = lerCfg();
+    const conectado = !!(String(cfg.fbConta || "").trim() && String(cfg.fbToken || "").trim());
+    const lista = agregarCampanhas(aprovadas || [], gastos || []);
+    const totalCampanhas = agregarCampanhas(aprovadas || [], gastos || []).length;
+    const filtrada = lista.filter((a) => (!soAtivos || a.ativo) &&
+      (!buscaCamp || (a.nome + " " + a.campanha).toLowerCase().includes(buscaCamp)));
+    const statusTxt = (a) => a.statusFb === "ACTIVE" || (!a.statusFb && a.ativo) ? "Ativa"
+      : a.statusFb ? "Pausada" : a.ativo ? "Ativa" : "Pausada";
+    const metrica = (rotulo, valor, classe) =>
+      `<div class="camp-metrica"><span>${rotulo}</span><strong class="${classe || ""}">${valor}</strong></div>`;
+    const cartao = (a) => `
+      <div class="campanha-card">
+        <div class="camp-cabeca">
+          <div class="info"><strong>${esc(a.nome)}</strong>
+            <small>${abaCamp === "campanhas" ? "utm_campaign" : abaCamp === "conjuntos" ? "conjunto" : "anúncio (utm_content)"}${a.campanha && a.campanha !== a.nome ? " · " + esc(a.campanha) : ""} · ${esc(a.fonte || "")}</small></div>
+          <span class="selo ${statusTxt(a) === "Ativa" ? "ativa" : "pausada"}">${statusTxt(a)}</span>
+        </div>
+        <div class="camp-grade">
+          ${metrica("Gasto", fmt(a.gasto, moeda))}
+          ${metrica("Cliques", a.cliques)}
+          ${metrica("Vendas", a.vendas)}
+          ${metrica("Faturamento", a.vendas ? fmt(a.faturamento, a.moeda || moeda) : "—")}
+          ${metrica("Lucro", (a.gasto || a.vendas) ? fmt(a.lucro, moeda) : "—", a.lucro > 0 ? "verde" : a.lucro < 0 ? "vermelho" : "")}
+          ${metrica("ROAS", a.gasto > 0 ? vezes(a.faturamento / a.gasto) : "—")}
+          ${metrica("CPA", a.vendas && a.gasto ? fmt(a.gasto / a.vendas, moeda) : "—")}
+          ${metrica("Impressões", a.impressoes)}
+        </div>
+        <p class="camp-diag">${esc(a.diagnostico)}${a.fonte !== "Facebook" ? ` · <button type="button" class="link-botao" data-toggle="${esc(a.nome)}">${a.ativo ? "Pausar" : "Ativar"} no app</button>` : ""}</p>
+      </div>`;
     $("#painel-campanhas").innerHTML = `
-      <div class="abas-camp">
-        <button type="button" class="chip ${abaCamp === "campanhas" ? "ativo" : ""}" data-aba="campanhas">Campanhas<b>${campanhas.size}</b></button>
-        <button type="button" class="chip ${abaCamp === "conjuntos" ? "ativo" : ""}" data-aba="conjuntos">Conjuntos<b>${conjuntos.size}</b></button>
-        <button type="button" class="chip ${abaCamp === "anuncios" ? "ativo" : ""}" data-aba="anuncios">Anúncios<b>${lista.length}</b></button>
+      <div class="camp-acoes">
+        <button type="button" id="btn-add-campanha">＋ Adicionar campanha / gasto</button>
+        <button type="button" id="btn-puxar-fb" class="secundario" style="margin:0">${conectado ? "📘 Puxar campanhas do Facebook" : "📘 Conectar Facebook"}</button>
       </div>
-      <label style="margin-top:12px">Buscar pelo nome<input id="busca-camp" placeholder="Buscar pelo nome..." value="${esc(buscaCamp)}"></label>
+      ${cfg.fbAtualizado ? `<p class="nota" style="margin-top:10px">Facebook atualizado em ${new Date(cfg.fbAtualizado).toLocaleString("pt-BR")} · gasto de ${esc(cfg.fbPeriodo || "")}. Trocou o período nos filtros? Puxa de novo.</p>` : ""}
+      ${msgCamp ? `<p class="nota" style="margin-top:10px" role="status">${esc(msgCamp)}</p>` : ""}
+      <div class="abas-camp" style="margin-top:14px">
+        <button type="button" class="chip ${abaCamp === "campanhas" ? "ativo" : ""}" data-aba="campanhas">Campanhas<b>${abaCamp === "campanhas" ? lista.length : totalCampanhas}</b></button>
+        <button type="button" class="chip ${abaCamp === "conjuntos" ? "ativo" : ""}" data-aba="conjuntos">Conjuntos</button>
+        <button type="button" class="chip ${abaCamp === "anuncios" ? "ativo" : ""}" data-aba="anuncios">Anúncios<b>${listaAnuncios.length}</b></button>
+      </div>
+      <label style="margin-top:12px">Buscar pelo nome<input id="busca-camp" placeholder="Buscar campanha..." value="${esc(buscaCamp)}"></label>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px">
-        <label class="check"><input type="checkbox" id="so-ativos" ${soAtivos ? "checked" : ""}> Apenas ativos</label>
-        <button type="button" class="chip" id="btn-colunas">Colunas</button>
+        <label class="check"><input type="checkbox" id="so-ativos" ${soAtivos ? "checked" : ""}> Apenas ativas</label>
+        <span style="display:flex;gap:8px">
+          <button type="button" class="chip" id="btn-csv">Copiar CSV</button>
+          <button type="button" class="chip" id="btn-meta">Ver na Meta ↗</button>
+        </span>
       </div>
-      <div id="lista-colunas" class="colunas" hidden>${COLUNAS.map(([v, r]) =>
-        `<label class="check"><input type="checkbox" data-coluna="${v}" ${colunas.includes(v) ? "checked" : ""}> ${r}</label>`).join("")}</div>
-      <div style="display:flex;gap:10px;margin-top:12px">
-        <button type="button" class="secundario" id="btn-csv" style="margin:0">Copiar CSV</button>
-        <button type="button" class="secundario" id="btn-meta" style="margin:0">Ver na Meta ↗</button>
+      <div id="lista-campanhas">${filtrada.length ? filtrada.map(cartao).join("") : `
+        <div class="vazio vazio-camp">
+          <span class="vazio-icone">📣</span>
+          <strong>Nenhuma campanha ainda</strong>
+          <p>Conecte o Facebook em Ajustes ou lance um gasto abaixo — a campanha aparece aqui.</p>
+        </div>`}
       </div>
-      <div id="lista-campanhas">${filtrada.length ? filtrada.map((a) => `
-        <div class="anuncio-linha">
-          <button type="button" class="interruptor ${a.ativo ? "ligado" : ""}" data-toggle="${esc(a.nome)}" aria-label="Ligar ou pausar ${esc(a.nome)}"><i></i></button>
-          <div class="info"><strong>${esc(a.nome)}</strong><small>${esc(a.campanha || "")}${a.conjunto ? " · " + esc(a.conjunto) : ""}</small>
-          <small>${colunas.map((c) => `${COLUNAS.find((x) => x[0] === c)?.[1]}: ${valorColuna(a, c)}`).join(" · ")}</small></div>
-          <b>${fmt(a.gasto, moeda)}</b>
-        </div>`).join("") : `<p class="vazio" style="margin-top:14px">Nenhum anúncio aqui ainda. Lance o gasto abaixo ou conecte o Facebook em Ajustes.</p>`}
-      </div>
-      <p class="nota">O botão liga/pausa <strong>neste app</strong>. Ligar e desligar de verdade no Meta exige o servidor com token de escrita. Vendas ligam ao anúncio pelo <strong>utm_content</strong> e à campanha pelo <strong>utm_campaign</strong>. Diagnóstico segue o CPA máximo das Regras.</p>`;
+      <p class="nota">Venda liga na campanha pelo <strong>utm_campaign</strong> (nome ou ID da campanha do Facebook). Pausar aqui é só <strong>neste app</strong>; no Meta de verdade, pelo Gerenciador de Anúncios.</p>`;
     document.querySelectorAll("[data-aba]").forEach((b) => b.onclick = () => { abaCamp = b.dataset.aba; render(ler()); });
     $("#busca-camp").oninput = (e) => { buscaCamp = e.target.value.toLowerCase(); const v = e.target.value; render(ler()); const i = $("#busca-camp"); i.focus(); i.setSelectionRange(v.length, v.length); };
     $("#so-ativos").onchange = (e) => { soAtivos = e.target.checked; render(ler()); };
-    $("#btn-colunas").onclick = () => { $("#lista-colunas").hidden = !$("#lista-colunas").hidden; };
-    document.querySelectorAll("[data-coluna]").forEach((c) => c.onchange = () => {
-      colunas = [...document.querySelectorAll("[data-coluna]:checked")].map((x) => x.dataset.coluna);
-      const cfg = lerCfg(); cfg.colunas = colunas; salvarCfg(cfg); render(ler());
-    });
+    $("#btn-add-campanha").onclick = () => {
+      $("#titulo-gasto")?.scrollIntoView({ behavior: "smooth" });
+      setTimeout(() => document.querySelector('#form-gasto input[name="campanha"]')?.focus(), 350);
+    };
+    $("#btn-puxar-fb").onclick = () => puxarCampanhasFacebook(true);
     $("#btn-csv").onclick = async () => {
-      const csv = ["anuncio;campanha;gasto;vendas;faturamento;lucro;diagnostico",
-        ...filtrada.map((a) => [a.nome, a.campanha, a.gasto, a.vendas, a.faturamento, a.lucro, a.diagnostico].join(";"))].join("\n");
+      const csv = ["campanha;status;gasto;cliques;impressoes;vendas;faturamento;lucro;roas;cpa",
+        ...filtrada.map((a) => [a.nome, statusTxt(a), a.gasto, a.cliques, a.impressoes, a.vendas, a.faturamento,
+          a.lucro, a.gasto ? (a.faturamento / a.gasto).toFixed(2) : "", a.vendas && a.gasto ? (a.gasto / a.vendas).toFixed(2) : ""].join(";"))].join("\n");
       try { await navigator.clipboard.writeText(csv); alert("CSV copiado ✔"); } catch { alert(csv); }
     };
     $("#btn-meta").onclick = () => window.open("https://adsmanager.facebook.com/adsmanager/manage/campaigns", "_blank");
     document.querySelectorAll("[data-toggle]").forEach((b) => b.onclick = () => {
       const dados = ler();
-      dados.gastos.forEach((g) => { if ((g.conteudo || g.campanha) === b.dataset.toggle) g.ativo = !(g.ativo !== false); });
+      dados.gastos.forEach((g) => {
+        const k = abaCamp === "conjuntos" ? (g.conjunto || "sem conjunto")
+          : abaCamp === "anuncios" ? (g.conteudo || g.campanha || "sem anúncio") : (g.campanha || "sem campanha");
+        if (k === b.dataset.toggle) g.ativo = !(g.ativo !== false);
+      });
       localStorage.setItem(CHAVE, JSON.stringify(dados)); render(dados);
     });
   }
+
 
   function renderVendas(vendas, moeda) {
     const conta = (st) => vendas.filter((v) => statusDe(v) === st);
@@ -413,6 +578,14 @@
     if (acao === "meta") { window.open("https://adsmanager.facebook.com/adsmanager/manage/campaigns", "_blank"); return; }
   }));
 
-  window.AtomicPainel = { render };
+  window.AtomicPainel = { render, puxarCampanhasFacebook };
+  document.querySelector('nav button[data-tela="anuncios"]')?.addEventListener("click", () => {
+    const cfg = lerCfg();
+    const velho = !cfg.fbAtualizado || (Date.now() - new Date(cfg.fbAtualizado)) > 30 * 60 * 1000;
+    if (cfg.fbConta && cfg.fbToken && velho) puxarCampanhasFacebook(false);
+  });
+  $("#form-facebook")?.addEventListener("submit", () => {
+    setTimeout(() => { const cfg = lerCfg(); if (cfg.fbConta && cfg.fbToken) puxarCampanhasFacebook(false); }, 50);
+  });
   render(ler());
 })();

@@ -201,3 +201,25 @@ body.valores-ocultos .hero-valor strong,body.valores-ocultos .ticket strong,body
 .acoes-resultado{background:rgba(37,99,235,.14);border:1px solid rgba(56,189,248,.45);border-radius:18px;padding:16px;margin-bottom:14px;font-size:14px}
 .acoes-resultado h3{margin:0 0 10px;font-size:16px}
 .acoes-resultado .linha-item{padding:8px 0}
+
+/* ---------- Campanhas: cartões claros ---------- */
+.camp-acoes{display:grid;gap:10px}
+.campanha-card{background:linear-gradient(165deg,#16233c,#0a1120);border:1px solid var(--borda);border-radius:22px;padding:16px;margin-top:12px;box-shadow:var(--sombra)}
+.camp-cabeca{display:flex;align-items:flex-start;gap:10px}
+.camp-cabeca .info{flex:1;min-width:0}
+.camp-cabeca strong{font-size:16.5px;word-break:break-word}
+.camp-cabeca small{display:block;color:var(--muted);margin-top:3px;font-size:12.5px}
+.selo.ativa{background:rgba(46,230,107,.16);color:var(--verde)}
+.selo.pausada{background:rgba(245,158,11,.18);color:#fbbf24}
+.camp-grade{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 8px;margin-top:14px}
+.camp-metrica span{display:block;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+.camp-metrica strong{font-size:15px}
+.camp-metrica strong.verde{color:var(--verde)}
+.camp-metrica strong.vermelho{color:#fda4af}
+.camp-diag{color:var(--muted);font-size:13px;margin:12px 0 0}
+.link-botao{width:auto;padding:0;background:none;border:none;box-shadow:none;color:var(--azul-neon);font-size:13px;font-weight:700}
+.vazio-camp{text-align:center;padding:28px 18px;margin-top:14px}
+.vazio-camp .vazio-icone{display:block;font-size:34px;margin-bottom:8px}
+.vazio-camp strong{color:#fff;font-size:16px}
+.vazio-camp p{margin:8px 0 0}
+@media (max-width:380px){.camp-grade{grid-template-columns:repeat(2,1fr)}}

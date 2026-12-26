@@ -21,7 +21,6 @@ function irPara(tela) {
   window.scrollTo({ top: 0 });
 }
 document.querySelectorAll("nav button[data-tela]").forEach((b) => b.addEventListener("click", () => irPara(b.dataset.tela)));
-$("#btn-registrar-venda-vendas")?.addEventListener("click", () => irPara("registrar"));
 $("#btn-ajustes-topo").addEventListener("click", () => irPara("ajustes"));
 $("#btn-horarios-ajustes").addEventListener("click", () => irPara("ajustes"));
 $("#seletor-oferta").addEventListener("change", render);
@@ -86,13 +85,6 @@ function render() {
   $("#vazio-resumo").hidden = tem;
 
   agrupar("#lista-ofertas", "#vazio-ofertas", d.vendas, (v) => v.oferta);
-  agrupar("#lista-anuncios", "#vazio-anuncios", d.vendas,
-    (v) => `${v.campanha || "sem campanha"} / ${v.conteudo || "sem anúncio"}`,
-    (chave) => {
-      const g = d.gastos.filter((x) => `${x.campanha} / ${x.conteudo || "sem anúncio"}` === chave)
-                      .reduce((s, x) => s + Number(x.valor || 0), 0);
-      return g ? ` · gasto ${moeda(g)}` : " · gasto não verificado";
-    });
   renderHorarios();
   if (window.AtomicPainel) AtomicPainel.render(d);
 }
@@ -160,30 +152,7 @@ function agrupar(listaSel, vazioSel, vendas, chaveFn, extraFn) {
   $(vazioSel).hidden = mapa.size > 0;
 }
 
-// ---------- registrar venda / gasto ----------
-$("#form-venda").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const f = new FormData(e.target);
-  const venda = {
-    oferta: f.get("oferta"), valor: Number(f.get("valor")), moeda: f.get("moeda"),
-    campanha: f.get("campanha") || "", conteudo: f.get("conteudo") || "",
-    status: f.get("status") || "aprovada", tipo: f.get("tipo") || "front",
-    pagamento: f.get("pagamento") || "", plataforma: f.get("plataforma") || "",
-    origemUtm: f.get("origemUtm") || "",
-    data: new Date().toISOString(), origem: "manual"
-  };
-  const d = ler(); d.vendas.push(venda); salvar(d); render(); e.target.reset();
-  $("#msg-registro").textContent = "Venda registrada ✔";
-  const cfgNt = configNotificacoes();
-  if (f.get("notificar") && cfgNt.venda && venda.status === "aprovada") {
-    const doDia = d.vendas.filter((v) => (v.data || "").slice(0, 10) === hoje());
-    const m = NotificacoesPablo.mensagemVenda(venda, {
-      vendasHoje: doDia.length,
-      faturamentoHoje: doDia.reduce((s, v) => s + Number(v.valor || 0), 0)
-    }, cfgNt);
-    await notificarLocal(m.titulo, m.texto, m.tipo);
-  }
-});
+// ---------- lançar gasto de campanha (venda só automática pelo webhook) ----------
 
 $("#form-gasto").addEventListener("submit", (e) => {
   e.preventDefault();
@@ -196,20 +165,12 @@ $("#form-gasto").addEventListener("submit", (e) => {
                   hook: Number(f.get("hook")) || 0, retencao: Number(f.get("retencao")) || 0,
                   ativo: true, data: new Date().toISOString() });
   salvar(d); render(); e.target.reset();
+  const msg = $("#msg-gasto");
+  if (msg) msg.textContent = "Gasto salvo ✔ A campanha já aparece na lista acima.";
+  $("#painel-campanhas")?.scrollIntoView({ behavior: "smooth" });
 });
 
-// ---------- exemplos / apagar ----------
-$("#btn-exemplos").addEventListener("click", () => {
-  const agora = new Date().toISOString();
-  salvar({ exemplo: true,
-    vendas: [
-      { oferta: "Acervo do Marceneiro", valor: 17.90, moeda: "€", campanha: "acervo-pt-01", conteudo: "ct1", data: agora, exemplo: true },
-      { oferta: "Acervo do Marceneiro", valor: 17.90, moeda: "€", campanha: "acervo-pt-01", conteudo: "ct2", data: agora, exemplo: true },
-      { oferta: "PsicoMapa", valor: 37.90, moeda: "R$", campanha: "psico-01", conteudo: "ct1", data: agora, exemplo: true }
-    ],
-    gastos: [{ campanha: "acervo-pt-01", conteudo: "ct1", valor: 10, data: agora }] });
-  render();
-});
+// ---------- apagar dados ----------
 const apagar = () => { localStorage.removeItem(CHAVE); render(); };
 $("#btn-apagar").addEventListener("click", () => { if (confirm("Apagar todos os dados deste celular?")) apagar(); });
 $("#btn-limpar-exemplo").addEventListener("click", apagar);
@@ -393,19 +354,7 @@ $("#btn-fb-testar").addEventListener("click", async () => {
   } catch (err) { msg.textContent = "❌ Não conectou: " + err.message; }
 });
 $("#btn-fb-gasto").addEventListener("click", async () => {
-  const msg = $("#msg-facebook");
-  const conta = fbContaNormalizada($("#fb-conta").value);
-  if (!conta) { msg.textContent = "Preenche o ID da conta de anúncios primeiro."; return; }
-  msg.textContent = "Puxando gasto de hoje…";
-  try {
-    const j = await fbChamar((c) => c + "/insights?fields=spend&date_preset=today");
-    const gasto = Number((j.data && j.data[0] && j.data[0].spend) || 0);
-    const d = ler();
-    d.gastos = d.gastos.filter((g) => !(g.origem === "meta" && (g.data || "").slice(0, 10) === hoje()));
-    d.gastos.push({ campanha: "Meta Ads (automático)", conteudo: "", valor: gasto, data: new Date().toISOString(), origem: "meta" });
-    salvar(d); render();
-    msg.textContent = "✅ Gasto de hoje puxado: " + moeda(gasto) + ". Já entrou no Início.";
-  } catch (err) { msg.textContent = "❌ Não deu: " + err.message; }
+  if (window.AtomicPainel?.puxarCampanhasFacebook) await AtomicPainel.puxarCampanhasFacebook(true);
 });
 
 // Webhooks por gateway
