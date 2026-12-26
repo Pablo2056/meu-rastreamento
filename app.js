@@ -1,5 +1,5 @@
 "use strict";
-// App de rastreamento do Pablo — v1 local (localStorage).
+// Atomic — app de rastreamento do Pablo (localStorage).
 // Sem número inventado: começa vazio ("não verificado"); exemplos são marcados como EXEMPLO.
 
 const CHAVE = "rastreamento-pablo-v1";
@@ -15,31 +15,67 @@ const hoje = () => new Date().toISOString().slice(0, 10);
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 // ---------- navegação ----------
-document.querySelectorAll("nav button").forEach((b) => {
-  b.addEventListener("click", () => {
-    document.querySelectorAll("nav button").forEach((x) => x.classList.toggle("ativo", x === b));
-    document.querySelectorAll(".tela").forEach((t) => t.classList.toggle("ativa", t.id === "tela-" + b.dataset.tela));
-  });
+function irPara(tela) {
+  document.querySelectorAll("nav button").forEach((x) => x.classList.toggle("ativo", x.dataset.tela === tela));
+  document.querySelectorAll(".tela").forEach((t) => t.classList.toggle("ativa", t.id === "tela-" + tela));
+  window.scrollTo({ top: 0 });
+}
+document.querySelectorAll("nav button").forEach((b) => b.addEventListener("click", () => irPara(b.dataset.tela)));
+$("#btn-ajustes-topo").addEventListener("click", () => irPara("ajustes"));
+$("#btn-horarios-ajustes").addEventListener("click", () => irPara("ajustes"));
+$("#seletor-oferta").addEventListener("change", render);
+$("#btn-ocultar-ticket").addEventListener("click", (e) => {
+  const corpo = $("#ticket-corpo");
+  corpo.hidden = !corpo.hidden;
+  e.target.textContent = corpo.hidden ? "Mostrar" : "Ocultar";
 });
 
 // ---------- render ----------
+const GATEWAYS = { "Acervo do Marceneiro": "Cakto", "PsicoMapa": "Wiven", "Refrigeração na Prática": "Lastlink", "Outra": "gateway não definido" };
+const pct = (v) => v == null || !isFinite(v) ? "—" : v.toFixed(1).replace(".", ",") + "%";
+const vezes = (v) => v == null || !isFinite(v) ? "—" : v.toFixed(2).replace(".", ",") + "x";
+
 function render() {
   const d = ler();
-  const vendas = d.vendas, gastos = d.gastos;
   $("#aviso-exemplo").hidden = !d.exemplo;
-
+  const sel = $("#seletor-oferta").value;
+  const todas = sel === "__todas";
+  const vendas = todas ? d.vendas : d.vendas.filter((v) => v.oferta === sel);
+  // Gasto da oferta: campanhas que aparecem nas vendas dela (ou tudo, em "Todas").
+  const campanhas = new Set(vendas.map((v) => v.campanha).filter(Boolean));
+  const gastos = todas ? d.gastos : d.gastos.filter((g) => campanhas.has(g.campanha));
   const faturamento = vendas.reduce((s, v) => s + Number(v.valor || 0), 0);
   const gasto = gastos.reduce((s, g) => s + Number(g.valor || 0), 0);
-  const vendasHoje = vendas.filter((v) => (v.data || "").slice(0, 10) === hoje()).length;
+  const lucro = faturamento - gasto;
   const tem = vendas.length > 0;
+  const moedaSel = vendas[0]?.moeda || (sel === "Acervo do Marceneiro" ? "€" : "R$");
+  const vendasHoje = vendas.filter((v) => (v.data || "").slice(0, 10) === hoje()).length;
 
-  $("#m-faturamento").textContent = tem ? moeda(faturamento, vendas[0].moeda) : "—";
-  $("#m-faturamento-nota").textContent = tem ? (d.exemplo ? "EXEMPLO — não é real" : "soma das vendas registradas") : "não verificado";
+  $("#topo-oferta-info").textContent =
+    `${vendas.length} venda(s) · ${tem ? moeda(faturamento, moedaSel) : "—"} · ${todas ? "todos os gateways" : GATEWAYS[sel] || ""}`;
+
+  $("#m-lucro-moeda").textContent = moedaSel;
+  $("#m-lucro").textContent = tem || gastos.length
+    ? Math.abs(lucro).toFixed(2).replace(".", ",") : "—";
+  if (tem && lucro < 0) $("#m-lucro").textContent = "-" + $("#m-lucro").textContent;
+  $("#m-margem").textContent = tem && faturamento > 0 ? pct(lucro / faturamento * 100) : "—";
+  $("#m-roas").textContent = gasto > 0 ? vezes(faturamento / gasto) : "—";
+  $("#m-roi").textContent = gasto > 0 ? pct(lucro / gasto * 100) : "—";
+  $("#m-faturamento").textContent = tem ? moeda(faturamento, moedaSel) : "—";
+  $("#m-faturamento-nota").textContent = tem
+    ? (d.exemplo ? "EXEMPLO — não é real" : "soma das vendas registradas") : "não verificado";
+  desenharGrafico(vendas, moedaSel);
+
+  $("#t-lucro").textContent = tem || gastos.length
+    ? (lucro >= 0 ? "+" : "-") + moeda(Math.abs(lucro), moedaSel) : "—";
+  $("#t-receita").textContent = tem ? moeda(faturamento, moedaSel) : "—";
+  $("#t-investimento").textContent = gastos.length ? moeda(gasto, moedaSel) : "—";
+  $("#t-roi").textContent = gasto > 0 ? vezes(faturamento / gasto) : "—";
+  $("#t-cpa").textContent = tem && gasto > 0 ? moeda(gasto / vendas.length, moedaSel) : "—";
+  $("#t-vendas").textContent = tem ? vendas.length : "—";
+  $("#t-ticket").textContent = tem ? moeda(faturamento / vendas.length, moedaSel) : "—";
   $("#m-vendas-hoje").textContent = tem ? vendasHoje : "—";
   $("#m-vendas-nota").textContent = tem ? "vendas registradas hoje" : "não verificado";
-  $("#m-gasto").textContent = gastos.length ? moeda(gasto) : "—";
-  $("#m-lucro").textContent = tem || gastos.length ? moeda(faturamento - gasto, vendas[0]?.moeda) : "—";
-  $("#m-roas").textContent = gasto > 0 ? (faturamento / gasto).toFixed(2).replace(".", ",") + "x" : "—";
   $("#m-total-vendas").textContent = tem ? vendas.length : "—";
 
   const ultimas = [...vendas].slice(-8).reverse();
@@ -48,14 +84,64 @@ function render() {
      <small>${esc(v.campanha || "sem campanha")} · ${esc(v.conteudo || "sem anúncio")} · ${new Date(v.data).toLocaleString("pt-BR")}${v.exemplo ? " · EXEMPLO" : ""}</small></li>`).join("");
   $("#vazio-resumo").hidden = tem;
 
-  agrupar("#lista-ofertas", "#vazio-ofertas", vendas, (v) => v.oferta);
-  agrupar("#lista-anuncios", "#vazio-anuncios", vendas,
+  agrupar("#lista-ofertas", "#vazio-ofertas", d.vendas, (v) => v.oferta);
+  agrupar("#lista-anuncios", "#vazio-anuncios", d.vendas,
     (v) => `${v.campanha || "sem campanha"} / ${v.conteudo || "sem anúncio"}`,
     (chave) => {
-      const g = gastos.filter((x) => `${x.campanha} / ${x.conteudo || "sem anúncio"}` === chave)
+      const g = d.gastos.filter((x) => `${x.campanha} / ${x.conteudo || "sem anúncio"}` === chave)
                       .reduce((s, x) => s + Number(x.valor || 0), 0);
       return g ? ` · gasto ${moeda(g)}` : " · gasto não verificado";
     });
+  renderHorarios();
+}
+
+// Gráfico de faturamento por hora (hoje), linha roxa neon; toque mostra a hora.
+let horasGrafico = [];
+function desenharGrafico(vendas, moedaSel) {
+  const svg = $("#grafico-hora");
+  const porHora = Array.from({ length: 24 }, () => ({ valor: 0, qtd: 0 }));
+  for (const v of vendas) {
+    const dt = new Date(v.data);
+    if (isNaN(dt) || dt.toISOString().slice(0, 10) !== hoje()) continue;
+    porHora[dt.getHours()].valor += Number(v.valor || 0);
+    porHora[dt.getHours()].qtd++;
+  }
+  horasGrafico = porHora.map((h, i) => ({ ...h, hora: i, moeda: moedaSel }));
+  const max = Math.max(...porHora.map((h) => h.valor), 0);
+  const W = 340, H = 120, base = 104, topo = 14;
+  const x = (i) => 8 + i * (W - 16) / 23;
+  const y = (v) => max > 0 ? base - (v / max) * (base - topo) : base;
+  let caminho = `M ${x(0)} ${y(porHora[0].valor)}`;
+  for (let i = 1; i < 24; i++) {
+    const xm = (x(i - 1) + x(i)) / 2;
+    caminho += ` C ${xm} ${y(porHora[i - 1].valor)}, ${xm} ${y(porHora[i].valor)}, ${x(i)} ${y(porHora[i].valor)}`;
+  }
+  const agora = new Date().getHours();
+  svg.innerHTML =
+    `<defs><filter id="brilho" x="-20%" y="-40%" width="140%" height="180%">
+       <feGaussianBlur stdDeviation="3.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+     </filter></defs>
+     <line x1="4" y1="${base}" x2="${W - 4}" y2="${base}" stroke="rgba(192,132,252,.55)" stroke-width="2"/>
+     <path d="${caminho}" fill="none" stroke="#c084fc" stroke-width="3.5" stroke-linecap="round" filter="url(#brilho)"/>
+     <circle cx="${x(agora)}" cy="${y(porHora[agora].valor)}" r="6" fill="#fff" stroke="#c084fc" stroke-width="3.5" filter="url(#brilho)"/>`;
+}
+$("#grafico-hora").addEventListener("click", (e) => {
+  const svg = $("#grafico-hora"), tip = $("#grafico-tip");
+  const r = svg.getBoundingClientRect();
+  const i = Math.max(0, Math.min(23, Math.round((e.clientX - r.left) / r.width * 23)));
+  const h = horasGrafico[i] || { valor: 0, qtd: 0, hora: i, moeda: "R$" };
+  tip.innerHTML = `${h.hora}h–${h.hora + 1}h<strong>${moeda(h.valor, h.moeda)}</strong>${h.qtd} venda(s)`;
+  tip.style.left = Math.max(14, Math.min(86, i / 23 * 100)) + "%";
+  tip.hidden = false;
+});
+
+function renderHorarios() {
+  if (!window.NotificacoesPablo) return;
+  let c; try { c = configNotificacoes(); } catch { return; } // config ainda carregando
+  $("#h-meio-dia").textContent = c.resumoMeioDia ? `Ligado · todo dia às ${c.horaMeioDia}` : "Desligado";
+  $("#h-fim-dia").textContent = c.resumoFimDia ? `Ligado · todo dia às ${c.horaFimDia}` : "Desligado";
+  $("#h-sem-venda").textContent = c.semVenda ? `Ligado · avisa após ${c.horasSemVenda}h sem vender` : "Desligado";
+  $("#h-meta").textContent = c.metaVendas > 0 ? `${c.metaVendas} venda(s) por dia` : "Sem meta definida";
 }
 
 function agrupar(listaSel, vazioSel, vendas, chaveFn, extraFn) {
@@ -309,7 +395,7 @@ $("#btn-fb-gasto").addEventListener("click", async () => {
     d.gastos = d.gastos.filter((g) => !(g.origem === "meta" && (g.data || "").slice(0, 10) === hoje()));
     d.gastos.push({ campanha: "Meta Ads (automático)", conteudo: "", valor: gasto, data: new Date().toISOString(), origem: "meta" });
     salvar(d); render();
-    msg.textContent = "✅ Gasto de hoje puxado: " + moeda(gasto) + ". Já entrou no Resumo.";
+    msg.textContent = "✅ Gasto de hoje puxado: " + moeda(gasto) + ". Já entrou no Início.";
   } catch (err) { msg.textContent = "❌ Não deu: " + err.message; }
 });
 
@@ -397,6 +483,7 @@ $("#form-notificacoes").addEventListener("submit", async (e) => {
   $("#msg-notificacoes").textContent = "Notificações salvas ✔" + extra;
 });
 preencherFormNotificacoes();
+render(); // agora com configurações carregadas (Horários)
 
 // Testar cada tipo (valores de teste, marcados como teste)
 document.querySelectorAll(".btn-teste-tipo").forEach((b) => b.addEventListener("click", async () => {

@@ -1,5 +1,5 @@
 "use strict";
-// Regras das notificações personalizadas do Meu Rastreamento.
+// Regras das notificações personalizadas do Atomic.
 // Usado pelo app (navegador) e pelo servidor (Node) — mesma mensagem nos dois.
 (function (global) {
   const PADRAO = {
@@ -49,22 +49,22 @@
     const bateuMetaFat = cfg.metaFaturamento > 0 && ctx && ctx.faturamentoHoje >= cfg.metaFaturamento &&
       (ctx.faturamentoHoje - valor) < cfg.metaFaturamento;
     if (cfg.meta && (bateuMetaVendas || bateuMetaFat)) {
-      return { tipo: "meta", titulo: "🏆 Meta do dia batida!",
+      return { tipo: "meta", titulo: "Atomic · 🏆 Meta do dia batida!",
         texto: linhas(destaque, oferta, origem, "🎯 Você bateu a meta de hoje!", hoje) };
     }
     if (cfg.primeiraDoDia && ctx && ctx.vendasHoje === 1) {
-      return { tipo: "primeira", titulo: "🌅 Primeira venda do dia!",
+      return { tipo: "primeira", titulo: "Atomic · 🌅 Primeira venda do dia!",
         texto: linhas(destaque, oferta, origem, "☀️ O dia começou bem, bora pra próxima!") };
     }
     if (valor >= cfg.vendaGrande) {
-      return { tipo: "grande", titulo: "🔥 Venda grande!",
+      return { tipo: "grande", titulo: "Atomic · 🔥 Venda grande!",
         texto: linhas(destaque, oferta, origem, "✨ Essa foi das boas!", hoje) };
     }
     if (valor >= cfg.vendaBoa) {
-      return { tipo: "boa", titulo: "💰 Venda boa!",
+      return { tipo: "boa", titulo: "Atomic · 💰 Venda boa!",
         texto: linhas(destaque, oferta, origem, hoje) };
     }
-    return { tipo: "venda", titulo: "💰 Venda nova!",
+    return { tipo: "venda", titulo: "Atomic · 💰 Venda nova!",
       texto: linhas(destaque, oferta, origem, hoje) };
   }
 
@@ -75,19 +75,19 @@
     const lucro = s.gasto != null ? `💵 Lucro: ${dinheiro(s.faturamento - s.gasto, s.moeda)}` : "";
     const meta = cfg.metaVendas > 0 ? `🎯 Meta: ${s.vendas}/${cfg.metaVendas} vendas` : "";
     if (tipo === "meio-dia") {
-      return { tipo: "resumo-meio-dia", titulo: "☀️ Meio-dia: resumo da manhã",
+      return { tipo: "resumo-meio-dia", titulo: "Atomic · ☀️ Meio-dia: resumo da manhã",
         texto: s.vendas
           ? linhas(`💰 ${s.vendas} venda(s) · ${dinheiro(s.faturamento, s.moeda)}`, lucro, meta, "🚀 Bora pra tarde!")
           : linhas("Manhã sem venda ainda.", meta, "👀 Confere se o anúncio tá rodando.") };
     }
-    return { tipo: "resumo-fim-dia", titulo: "🌙 Resumo do dia",
+    return { tipo: "resumo-fim-dia", titulo: "Atomic · 🌙 Resumo do dia",
       texto: s.vendas
         ? linhas(`💰 ${s.vendas} venda(s) · ${dinheiro(s.faturamento, s.moeda)}`, lucro, meta)
         : linhas("Hoje não teve venda.", meta, "🌱 Amanhã a gente ajusta e tenta de novo.") };
   }
 
   function mensagemSemVenda(horas, ultimaVendaTexto) {
-    return { tipo: "sem-venda", titulo: "⏰ Faz tempo sem venda",
+    return { tipo: "sem-venda", titulo: "Atomic · ⏰ Faz tempo sem venda",
       texto: linhas(`Já são ${horas}h sem vender.`,
         ultimaVendaTexto ? `🕐 Última venda: ${ultimaVendaTexto}` : "",
         "👀 Vale conferir anúncio, página e checkout.") };

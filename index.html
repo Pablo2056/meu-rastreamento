@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#2563eb">
-<title>Rastreamento do Pablo</title>
+<meta name="theme-color" content="#0b0614">
+<title>Atomic</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -13,13 +13,16 @@
 <body>
 <header>
   <div class="marca">
-    <div class="logo" aria-hidden="true">📊</div>
+    <div class="logo" aria-hidden="true">⚛</div>
     <div>
-      <h1>Meu Rastreamento</h1>
-      <p id="subtitulo">Vendas, gasto, lucro e ROAS — sem mensalidade</p>
+      <h1>Atomic</h1>
+      <p id="subtitulo">Vendas, lucro e ROAS em tempo real</p>
     </div>
   </div>
-  <button id="btn-instalar" hidden>Instalar app</button>
+  <div class="header-acoes">
+    <button id="btn-instalar" hidden>Instalar</button>
+    <button id="btn-ajustes-topo" aria-label="Ajustes" title="Ajustes">⚙</button>
+  </div>
 </header>
 
 <div id="aviso-exemplo" class="aviso" hidden>
@@ -28,25 +31,65 @@
 </div>
 
 <main>
-  <!-- RESUMO -->
+  <!-- INÍCIO -->
   <section id="tela-resumo" class="tela ativa">
-    <div class="cards">
-      <div class="card destaque"><span>Faturamento</span><strong id="m-faturamento">—</strong><small id="m-faturamento-nota">não verificado</small></div>
-      <div class="card"><span>Vendas hoje</span><strong id="m-vendas-hoje">—</strong><small id="m-vendas-nota">não verificado</small></div>
-      <div class="card"><span>Gasto em anúncios</span><strong id="m-gasto">—</strong><small>lançado manualmente</small></div>
-      <div class="card"><span>Lucro</span><strong id="m-lucro">—</strong><small>faturamento − gasto</small></div>
-      <div class="card"><span>ROAS</span><strong id="m-roas">—</strong><small>faturamento ÷ gasto</small></div>
-      <div class="card"><span>Total de vendas</span><strong id="m-total-vendas">—</strong><small id="m-reembolsos">reembolsos: não verificado</small></div>
+    <div class="topo-oferta">
+      <select id="seletor-oferta" aria-label="Oferta selecionada">
+        <option>Acervo do Marceneiro</option>
+        <option>PsicoMapa</option>
+        <option>Refrigeração na Prática</option>
+        <option>Outra</option>
+        <option value="__todas">Todas as ofertas</option>
+      </select>
+      <p id="topo-oferta-info">0 vendas · — · Cakto</p>
+    </div>
+
+    <div class="hero">
+      <div class="hero-titulo"><span class="hero-icone">↗</span> Lucro no período</div>
+      <div class="hero-valor"><small id="m-lucro-moeda">R$</small> <strong id="m-lucro">—</strong></div>
+      <div class="hero-metricas">
+        <span>Margem <strong id="m-margem">—</strong></span>
+        <span>ROAS <strong id="m-roas">—</strong></span>
+        <span>ROI <strong id="m-roi">—</strong></span>
+      </div>
+      <p class="hero-fat">Faturamento <strong id="m-faturamento">—</strong></p>
+      <p class="hero-legenda">Faturamento – reembolsos – anúncios – taxas</p>
+      <div class="grafico-wrap">
+        <svg id="grafico-hora" viewBox="0 0 340 120" preserveAspectRatio="none" role="img" aria-label="Gráfico de faturamento por hora"></svg>
+        <div id="grafico-tip" class="grafico-tip" hidden></div>
+      </div>
+      <p class="grafico-legenda">faturamento por hora · toque no gráfico</p>
+      <p class="hero-nota" id="m-faturamento-nota">não verificado</p>
+    </div>
+
+    <div class="ticket">
+      <div class="ticket-cabeca">
+        <h2>Do anúncio ao ticket médio</h2>
+        <button id="btn-ocultar-ticket" type="button">Ocultar</button>
+      </div>
+      <div id="ticket-corpo">
+        <div class="ticket-grade">
+          <div class="ticket-lucro"><span>Lucro líquido</span><strong id="t-lucro">—</strong></div>
+          <div class="ticket-item"><span>Receita líquida</span><strong id="t-receita">—</strong></div>
+          <div class="ticket-item"><span>Investimento</span><strong id="t-investimento">—</strong></div>
+          <div class="ticket-item"><span>ROI líquido real</span><strong id="t-roi" class="verde">—</strong></div>
+          <div class="ticket-item"><span>CPA real</span><strong id="t-cpa">—</strong></div>
+          <div class="ticket-item"><span>Vendas de front</span><strong id="t-vendas">—</strong></div>
+          <div class="ticket-item"><span>Ticket médio</span><strong id="t-ticket">—</strong></div>
+          <div class="ticket-item"><span>Vendas hoje</span><strong id="m-vendas-hoje">—</strong></div>
+        </div>
+        <p class="ticket-nota"><span id="m-vendas-nota">não verificado</span> · <span id="m-reembolsos">reembolsos: não verificado</span> · total <span id="m-total-vendas">—</span> venda(s)</p>
+      </div>
     </div>
 
     <h2>Últimas vendas</h2>
     <ul id="lista-ultimas" class="lista"></ul>
-    <p id="vazio-resumo" class="vazio">Nenhuma venda registrada ainda. Use a aba <strong>Registrar</strong> para lançar uma venda de teste, ou carregue os exemplos em <strong>Ajustes</strong>.</p>
+    <p id="vazio-resumo" class="vazio">Nenhuma venda registrada ainda. Toque no <strong>+</strong> para lançar uma venda de teste, ou carregue os exemplos em <strong>Ajustes</strong> (⚙ no topo).</p>
   </section>
 
-  <!-- OFERTAS -->
+  <!-- VENDAS / OFERTAS -->
   <section id="tela-ofertas" class="tela">
-    <h2>Por oferta</h2>
+    <h2>Vendas por oferta</h2>
     <ul id="lista-ofertas" class="lista"></ul>
     <p class="vazio" id="vazio-ofertas">Sem dados ainda — não verificado.</p>
     <div class="nota">
@@ -57,7 +100,7 @@
 
   <!-- ANÚNCIOS / UTM -->
   <section id="tela-anuncios" class="tela">
-    <h2>Por anúncio (UTM)</h2>
+    <h2>Campanhas e anúncios (UTM)</h2>
     <ul id="lista-anuncios" class="lista"></ul>
     <p class="vazio" id="vazio-anuncios">Sem dados ainda — não verificado.</p>
 
@@ -93,6 +136,19 @@
       <button type="submit">Registrar venda</button>
     </form>
     <p id="msg-registro" class="ok" role="status"></p>
+  </section>
+
+  <!-- HORÁRIOS -->
+  <section id="tela-horarios" class="tela">
+    <h2>Horários e resumos</h2>
+    <div class="lista-horarios">
+      <div class="horario-card"><span>☀️</span><div><strong>Resumo do meio-dia</strong><small id="h-meio-dia">—</small></div></div>
+      <div class="horario-card"><span>🌙</span><div><strong>Resumo do fim do dia</strong><small id="h-fim-dia">—</small></div></div>
+      <div class="horario-card"><span>⏰</span><div><strong>Aviso sem venda</strong><small id="h-sem-venda">—</small></div></div>
+      <div class="horario-card"><span>🎯</span><div><strong>Meta do dia</strong><small id="h-meta">—</small></div></div>
+    </div>
+    <p class="nota">Os resumos tocam com o app aberto. Com o servidor publicado, tocam mesmo com o app fechado.</p>
+    <button id="btn-horarios-ajustes" type="button">Configurar notificações e som</button>
   </section>
 
   <!-- AJUSTES -->
@@ -165,7 +221,7 @@
     <p id="msg-push" class="nota" role="status"></p>
 
     <h2>📘 Facebook / Meta Ads</h2>
-    <p class="nota">Conectando aqui, o app puxa o <strong>gasto dos anúncios sozinho</strong>. Sem isso, o gasto continua manual na aba Anúncios.</p>
+    <p class="nota">Conectando aqui, o app puxa o <strong>gasto dos anúncios sozinho</strong>. Sem isso, o gasto continua manual em Campanhas.</p>
     <form id="form-facebook">
       <label>ID da conta de anúncios
         <input id="fb-conta" inputmode="numeric" placeholder="ex.: act_123456789 ou só os números">
@@ -231,11 +287,11 @@
 </main>
 
 <nav>
-  <button data-tela="resumo" class="ativo"><span class="icone">📊</span>Resumo</button>
-  <button data-tela="ofertas"><span class="icone">🛍️</span>Ofertas</button>
-  <button data-tela="anuncios"><span class="icone">📣</span>Anúncios</button>
-  <button data-tela="registrar"><span class="icone">➕</span>Registrar</button>
-  <button data-tela="ajustes"><span class="icone">⚙️</span>Ajustes</button>
+  <button data-tela="resumo" class="ativo"><span class="icone">⌂</span>Início</button>
+  <button data-tela="anuncios"><span class="icone">📣</span>Campanhas</button>
+  <button data-tela="registrar" class="mais" aria-label="Registrar venda"><span>+</span></button>
+  <button data-tela="ofertas"><span class="icone">🛒</span>Vendas</button>
+  <button data-tela="horarios"><span class="icone">🕐</span>Horários</button>
 </nav>
 
 <script src="notificacoes.js"></script>

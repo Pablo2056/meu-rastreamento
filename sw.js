@@ -1,9 +1,9 @@
-// Service worker do app de rastreamento do Pablo.
+// Service worker do Atomic, app de rastreamento do Pablo.
 // 1) Cache do app para abrir offline / instalável.
 // 2) Web Push: recebe a notificação de venda enviada pelo servidor (quando existir)
 //    e mostra no celular mesmo com o app fechado.
 
-const CACHE = "rastreamento-pablo-v3";
+const CACHE = "atomic-v4";
 const ARQUIVOS = [
   "./",
   "./index.html",

@@ -1,5 +1,5 @@
 "use strict";
-// Som de notificação personalizado do Meu Rastreamento.
+// Som de notificação personalizado do Atomic.
 // Gerado na hora com WebAudio — nenhum arquivo de áudio externo.
 // Sons: "caixa" (caixa registradora), "moeda" (moedas caindo), "sino" (sino curto).
 (function (global) {
