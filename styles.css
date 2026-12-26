@@ -223,3 +223,23 @@ body.valores-ocultos .hero-valor strong,body.valores-ocultos .ticket strong,body
 .vazio-camp strong{color:#fff;font-size:16px}
 .vazio-camp p{margin:8px 0 0}
 @media (max-width:380px){.camp-grade{grid-template-columns:repeat(2,1fr)}}
+
+/* ---------- Facebook: perfil, contas e Páginas pra escolher ---------- */
+.fb-vazio{background:var(--cartao);border:1.5px dashed var(--borda);border-radius:var(--raio);padding:18px;margin:12px 0;text-align:center}
+.fb-vazio strong{display:block;font-size:16px;margin-bottom:6px}
+.fb-vazio p{margin:0;color:var(--muted);font-size:13.5px;line-height:1.55}
+.fb-perfil{display:flex;align-items:center;gap:14px;background:linear-gradient(145deg,#16233c,#0a1120);border:1px solid var(--borda);border-radius:var(--raio);padding:14px 16px;margin:14px 0 4px}
+.fb-perfil img,.fb-foto{width:48px;height:48px;border-radius:50%;object-fit:cover;flex:0 0 48px}
+.fb-perfil small{display:block;color:var(--muted);font-size:12px}
+.fb-perfil strong{font-size:17px}
+.fb-avatar{width:48px;height:48px;flex:0 0 48px;border-radius:50%;display:grid;place-items:center;font-size:22px;background:radial-gradient(circle at 35% 30%,#93c5fd,#2563eb 60%,#1d4ed8)}
+.fb-lista{display:grid;gap:10px;margin-top:10px}
+.fb-cartao{display:flex;align-items:center;gap:12px;background:var(--cartao);border:1.5px solid var(--borda);border-radius:20px;padding:14px 16px;cursor:pointer;box-shadow:var(--sombra)}
+.fb-cartao input[type="radio"]{width:22px;height:22px;flex:0 0 22px;accent-color:#2563eb;margin:0}
+.fb-cartao.escolhida{border-color:#3b82f6;background:linear-gradient(145deg,#172554,#0f172a);box-shadow:0 0 0 1px #3b82f6,0 12px 28px -14px rgba(37,99,235,.9)}
+.fb-cartao-corpo{flex:1;min-width:0}
+.fb-cartao-corpo strong{display:block;font-size:15.5px;overflow-wrap:anywhere}
+.fb-cartao-corpo small{display:block;color:var(--muted);font-size:12.5px;margin-top:3px;overflow-wrap:anywhere}
+.fb-selo{flex:0 0 auto;font-size:11.5px;font-weight:700;padding:5px 10px;border-radius:999px;background:#1e2c47;color:#bfdbfe}
+.fb-selo.ok{background:rgba(20,83,45,.65);color:#2ee66b}
+.fb-check{flex:0 0 auto;font-size:12px;font-weight:800;color:#38bdf8}

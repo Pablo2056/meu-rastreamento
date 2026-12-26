@@ -266,7 +266,9 @@
     const conta = String(cfg.fbConta || "").trim().replace(/^act_/i, "").replace(/\D/g, "");
     const token = String(cfg.fbToken || "").trim();
     if (!conta || !token) {
-      msgCamp = "Conecte o Facebook primeiro: Ajustes → Facebook / Meta Ads, cole o ID da conta e o token e salve.";
+      msgCamp = token
+        ? "Facebook conectado — falta escolher a conta: Ajustes → Facebook, toca numa conta da lista."
+        : "Conecte o Facebook primeiro: Ajustes → Facebook, cola o token, toca em Conectar e escolhe sua conta na lista.";
       render(ler());
       if (mostrarMsg) { irPara("ajustes"); setTimeout(() => $("#form-facebook")?.scrollIntoView({ behavior: "smooth" }), 60); }
       return;
@@ -373,6 +375,8 @@
   function renderCampanhas(listaAnuncios, moeda, aprovadas, gastos) {
     const d = ler(), cfg = lerCfg();
     const conectado = !!(String(cfg.fbConta || "").trim() && String(cfg.fbToken || "").trim());
+    const rotuloFb = conectado ? "📘 Puxar campanhas do Facebook"
+      : String(cfg.fbToken || "").trim() ? "📘 Escolher conta do Facebook" : "📘 Conectar Facebook";
     const lista = agregarCampanhas(aprovadas || [], gastos || []);
     const totalCampanhas = agregarCampanhas(aprovadas || [], gastos || []).length;
     const filtrada = lista.filter((a) => (!soAtivos || a.ativo) &&
@@ -403,7 +407,7 @@
     $("#painel-campanhas").innerHTML = `
       <div class="camp-acoes">
         <button type="button" id="btn-add-campanha">＋ Adicionar campanha / gasto</button>
-        <button type="button" id="btn-puxar-fb" class="secundario" style="margin:0">${conectado ? "📘 Puxar campanhas do Facebook" : "📘 Conectar Facebook"}</button>
+        <button type="button" id="btn-puxar-fb" class="secundario" style="margin:0">${rotuloFb}</button>
       </div>
       ${cfg.fbAtualizado ? `<p class="nota" style="margin-top:10px">Facebook atualizado em ${new Date(cfg.fbAtualizado).toLocaleString("pt-BR")} · gasto de ${esc(cfg.fbPeriodo || "")}. Trocou o período nos filtros? Puxa de novo.</p>` : ""}
       ${msgCamp ? `<p class="nota" style="margin-top:10px" role="status">${esc(msgCamp)}</p>` : ""}
@@ -583,9 +587,6 @@
     const cfg = lerCfg();
     const velho = !cfg.fbAtualizado || (Date.now() - new Date(cfg.fbAtualizado)) > 30 * 60 * 1000;
     if (cfg.fbConta && cfg.fbToken && velho) puxarCampanhasFacebook(false);
-  });
-  $("#form-facebook")?.addEventListener("submit", () => {
-    setTimeout(() => { const cfg = lerCfg(); if (cfg.fbConta && cfg.fbToken) puxarCampanhasFacebook(false); }, 50);
   });
   render(ler());
 })();

@@ -211,25 +211,28 @@
     <p id="msg-push" class="nota" role="status"></p>
 
     <h2>📘 Facebook / Meta Ads</h2>
-    <p class="nota">Conectando aqui, o app puxa o <strong>gasto dos anúncios sozinho</strong>. Sem isso, o gasto continua manual em Campanhas.</p>
+    <p class="nota">Toque em <strong>Conectar Facebook</strong>: o Atomic busca seu perfil e <strong>todas as contas de anúncios</strong> que ele alcança, e você escolhe tocando na conta. Aí as campanhas dela vêm sozinhas.</p>
+    <p class="nota">Sem um app da Meta aprovado, o login direto do Facebook não fecha dentro do Atomic — por isso a conexão é com o token abaixo, uma vez só.</p>
     <form id="form-facebook">
-      <label>ID da conta de anúncios
-        <input id="fb-conta" inputmode="numeric" placeholder="ex.: act_123456789 ou só os números">
-      </label>
-      <label>Token de acesso
+      <label>Token de acesso do Facebook
         <input id="fb-token" type="password" autocomplete="off" placeholder="cole o token aqui">
       </label>
-      <button type="submit">Salvar</button>
-      <button type="button" id="btn-fb-testar" class="secundario">Testar conexão</button>
-      <button type="button" id="btn-fb-gasto" class="secundario">Puxar campanhas do Facebook</button>
+      <button type="submit" id="btn-fb-conectar">📘 Conectar Facebook</button>
+      <button type="button" id="btn-fb-gasto" class="secundario">Puxar campanhas da conta escolhida</button>
+      <details class="nota" style="margin-top:12px"><summary>Conta escolhida (manual, se precisar)</summary>
+        <label style="margin-top:10px">ID da conta de anúncios
+          <input id="fb-conta" inputmode="numeric" placeholder="ex.: act_123456789 ou só os números">
+        </label>
+      </details>
     </form>
     <p id="msg-facebook" class="nota" role="status"></p>
+    <div id="fb-perfis" aria-live="polite"></div>
     <details class="nota"><summary><strong>Onde pego o token?</strong></summary>
       <ol>
         <li>Entra em <strong>developers.facebook.com</strong> e cria um app (tipo Empresa).</li>
         <li>Em Ferramentas → <strong>Explorador da Graph API</strong>, escolhe seu app.</li>
-        <li>Clica em <strong>Gerar token de acesso</strong> e marca a permissão <strong>ads_read</strong>.</li>
-        <li>Copia o token e cola aqui em cima. O ID da conta você vê no Gerenciador de Anúncios, no topo (começa com act_).</li>
+        <li>Clica em <strong>Gerar token de acesso</strong> e marca <strong>ads_read</strong> (contas/campanhas) e <strong>pages_show_list</strong> (suas Páginas).</li>
+        <li>Copia o token, cola aqui em cima e toca em <strong>Conectar Facebook</strong>. Suas contas aparecem pra você escolher — não precisa caçar ID.</li>
       </ol>
       <p>Token de teste dura pouco (horas). Para durar, use token de <strong>usuário do sistema</strong> no Gerenciador de Negócios → Configurações → Usuários do sistema.</p>
     </details>

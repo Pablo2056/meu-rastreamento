@@ -313,21 +313,9 @@ function carregarConfig() {
     atualizarUrlWebhook(g);
   });
 }
-$("#form-facebook").addEventListener("submit", (e) => {
-  e.preventDefault();
-  const c = lerConfig();
-  c.fbConta = fbContaNormalizada($("#fb-conta").value);
-  c.fbToken = $("#fb-token").value.trim();
-  salvarConfig(c);
-  $("#fb-conta").value = c.fbConta;
-  $("#msg-facebook").textContent = "Salvo neste celular ✔ Agora toca em Testar conexão.";
-});
-async function fbChamar(caminho) {
-  const conta = fbContaNormalizada($("#fb-conta").value);
-  const token = $("#fb-token").value.trim();
-  if (!token) throw new Error("cola o token primeiro");
-  const url = "https://graph.facebook.com/v21.0/" + caminho(conta) +
-    (caminho(conta).includes("?") ? "&" : "?") + "access_token=" + encodeURIComponent(token);
+const fbEsc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const FB_STATUS = { 1: "Ativa", 2: "Desativada", 3: "Pagamento pendente", 7: "Em análise", 8: "Aguardando pagamento", 9: "Período de tolerância", 100: "Fechando", 101: "Fechada" };
+async function fbFetch(url) {
   const r = await fetch(url);
   const j = await r.json().catch(() => ({}));
   if (!r.ok || j.error) {
@@ -338,22 +326,125 @@ async function fbChamar(caminho) {
   }
   return j;
 }
-$("#btn-fb-testar").addEventListener("click", async () => {
-  const msg = $("#msg-facebook");
-  msg.textContent = "Testando…";
+async function fbChamar(caminho) {
+  const token = $("#fb-token").value.trim() || lerConfig().fbToken || "";
+  if (!token) throw new Error("cola o token primeiro");
+  const sep = caminho.includes("?") ? "&" : "?";
+  return fbFetch("https://graph.facebook.com/v21.0/" + caminho + sep + "access_token=" + encodeURIComponent(token));
+}
+// Busca TODAS as páginas da lista (segue paging.next até acabar).
+async function fbListarTudo(caminho) {
+  let j = await fbChamar(caminho);
+  const itens = [...(j.data || [])];
+  let guard = 0;
+  while (j.paging && j.paging.next && guard++ < 20) {
+    j = await fbFetch(j.paging.next);
+    itens.push(...(j.data || []));
+  }
+  return itens;
+}
+function renderFbPerfis() {
+  const caixa = $("#fb-perfis"); if (!caixa) return;
+  const c = lerConfig();
+  const contas = Array.isArray(c.fbContas) ? c.fbContas : [];
+  const paginas = Array.isArray(c.fbPaginas) ? c.fbPaginas : [];
+  if (!c.fbToken && !contas.length) {
+    caixa.innerHTML = `<div class="fb-vazio"><strong>Nenhuma conta conectada ainda</strong>
+      <p>Cola o token aqui em cima e toca em <b>Conectar Facebook</b> — suas contas e Páginas aparecem aqui pra você escolher.</p></div>`;
+    return;
+  }
+  if (!contas.length) {
+    caixa.innerHTML = `<div class="fb-vazio"><strong>Token salvo, contas ainda não buscadas</strong>
+      <p>Toca em <b>Conectar Facebook</b> pra buscar todas as contas que seu perfil alcança.</p></div>`;
+    return;
+  }
+  const escolhida = fbContaNormalizada(c.fbConta);
+  caixa.innerHTML = `
+    ${c.fbPerfil ? `<div class="fb-perfil">${c.fbPerfil.foto ? `<img src="${fbEsc(c.fbPerfil.foto)}" alt="">` : `<span class="fb-avatar">📘</span>`}
+      <div><small>Perfil conectado</small><strong>${fbEsc(c.fbPerfil.nome || "Facebook")}</strong></div></div>` : ""}
+    <h3 class="subtitulo-config">Escolha a conta de anúncios</h3>
+    <p class="nota">Toca numa conta: ela fica salva e as campanhas dela são puxadas na hora.</p>
+    <div class="fb-lista" role="radiogroup" aria-label="Contas de anúncios">
+      ${contas.map((a) => {
+        const id = fbContaNormalizada(a.id || a.account_id);
+        const ativa = id === escolhida;
+        return `<label class="fb-cartao ${ativa ? "escolhida" : ""}">
+          <input type="radio" name="fb-conta-escolha" value="${fbEsc(id)}" ${ativa ? "checked" : ""}>
+          <span class="fb-cartao-corpo"><strong>${fbEsc(a.nome || id)}</strong>
+          <small>${fbEsc(id)}${a.moeda ? " · " + fbEsc(a.moeda) : ""}${a.fuso ? " · " + fbEsc(a.fuso) : ""}</small></span>
+          <span class="fb-selo ${Number(a.status) === 1 ? "ok" : ""}">${fbEsc(FB_STATUS[a.status] || "Status " + (a.status ?? "—"))}</span>
+          ${ativa ? `<span class="fb-check">✓ escolhida</span>` : ""}
+        </label>`;
+      }).join("")}
+    </div>
+    ${paginas.length ? `<h3 class="subtitulo-config">Suas Páginas do Facebook</h3>
+    <p class="nota">Só pra você ver e deixar uma marcada — campanha puxa pela conta de anúncios acima.</p>
+    <div class="fb-lista" role="radiogroup" aria-label="Páginas do Facebook">
+      ${paginas.map((pg) => `<label class="fb-cartao ${String(c.fbPaginaId || "") === String(pg.id) ? "escolhida" : ""}">
+        <input type="radio" name="fb-pagina-escolha" value="${fbEsc(pg.id)}" ${String(c.fbPaginaId || "") === String(pg.id) ? "checked" : ""}>
+        ${pg.foto ? `<img class="fb-foto" src="${fbEsc(pg.foto)}" alt="">` : `<span class="fb-avatar">📄</span>`}
+        <span class="fb-cartao-corpo"><strong>${fbEsc(pg.nome || pg.id)}</strong><small>${fbEsc(pg.categoria || "Página")} · ${fbEsc(pg.id)}</small></span>
+      </label>`).join("")}
+    </div>` : `<p class="nota">Páginas não vieram com este token (falta a permissão pages_show_list) — as contas acima funcionam do mesmo jeito.</p>`}`;
+  caixa.querySelectorAll('input[name="fb-conta-escolha"]').forEach((r) => r.addEventListener("change", async () => {
+    const cfg = lerConfig();
+    const conta = (cfg.fbContas || []).find((a) => fbContaNormalizada(a.id || a.account_id) === r.value);
+    cfg.fbConta = r.value;
+    cfg.fbContaNome = conta ? conta.nome : "";
+    cfg.fbCampanhas = []; cfg.fbAtualizado = 0;
+    salvarConfig(cfg);
+    $("#fb-conta").value = cfg.fbConta;
+    renderFbPerfis();
+    $("#msg-facebook").textContent = "Conta escolhida: " + (cfg.fbContaNome || cfg.fbConta) + " ✔ Puxando as campanhas dela…";
+    if (window.AtomicPainel?.puxarCampanhasFacebook) await AtomicPainel.puxarCampanhasFacebook(true);
+  }));
+  caixa.querySelectorAll('input[name="fb-pagina-escolha"]').forEach((r) => r.addEventListener("change", () => {
+    const cfg = lerConfig();
+    const pg = (cfg.fbPaginas || []).find((x) => String(x.id) === r.value);
+    cfg.fbPaginaId = r.value; cfg.fbPaginaNome = pg ? pg.nome : "";
+    salvarConfig(cfg); renderFbPerfis();
+    $("#msg-facebook").textContent = "Página marcada: " + (cfg.fbPaginaNome || r.value) + " ✔";
+  }));
+}
+async function conectarFacebook() {
+  const msg = $("#msg-facebook"), btn = $("#btn-fb-conectar");
+  const token = $("#fb-token").value.trim();
+  if (!token) { msg.textContent = "Cola o token primeiro — o passo a passo tá logo abaixo."; $("#fb-token").focus(); return; }
+  const c = lerConfig(); c.fbToken = token; salvarConfig(c);
+  btn.disabled = true; msg.textContent = "Conectando e buscando suas contas…";
   try {
-    const conta = fbContaNormalizada($("#fb-conta").value);
-    if (conta) {
-      const j = await fbChamar((c) => c + "?fields=name,currency,account_status");
-      msg.textContent = "✅ Conectado! Conta: " + (j.name || conta) + (j.currency ? " (" + j.currency + ")" : "") + ".";
-    } else {
-      const j = await fbChamar(() => "me/adaccounts?fields=name,account_id&limit=5");
-      const nomes = (j.data || []).map((a) => a.name + " (act_" + a.account_id + ")").join(", ");
-      msg.textContent = "✅ Token funcionando! Suas contas: " + (nomes || "nenhuma encontrada") + ". Cola o ID da conta aqui em cima e salva.";
-    }
-  } catch (err) { msg.textContent = "❌ Não conectou: " + err.message; }
-});
+    const [perfil, contas] = await Promise.all([
+      fbChamar("me?fields=id,name,picture{url}").catch(() => null),
+      fbListarTudo("me/adaccounts?fields=name,account_id,id,account_status,currency,timezone_name&limit=100")
+    ]);
+    let paginas = [];
+    try { paginas = await fbListarTudo("me/accounts?fields=id,name,category,picture{url}&limit=100"); } catch { paginas = []; }
+    const cfg = lerConfig();
+    cfg.fbToken = token;
+    cfg.fbPerfil = perfil ? { id: perfil.id, nome: perfil.name, foto: perfil.picture?.data?.url || "" } : cfg.fbPerfil || null;
+    cfg.fbContas = contas.map((a) => ({ id: fbContaNormalizada(a.id || a.account_id), account_id: String(a.account_id || "").replace(/\D/g, ""),
+      nome: a.name || "", status: a.account_status, moeda: a.currency || "", fuso: a.timezone_name || "" }));
+    cfg.fbPaginas = paginas.map((pg) => ({ id: String(pg.id), nome: pg.name || "", categoria: pg.category || "", foto: pg.picture?.data?.url || "" }));
+    cfg.fbConectadoEm = Date.now();
+    // Mantém a escolha anterior se ela ainda existir; senão deixa pra ele tocar e escolher.
+    if (cfg.fbConta && !cfg.fbContas.some((a) => a.id === fbContaNormalizada(cfg.fbConta))) { cfg.fbConta = ""; cfg.fbContaNome = ""; }
+    salvarConfig(cfg);
+    renderFbPerfis();
+    msg.textContent = cfg.fbContas.length
+      ? "✅ Conectado" + (cfg.fbPerfil?.nome ? " como " + cfg.fbPerfil.nome : "") + "! Achei " + cfg.fbContas.length +
+        " conta(s) de anúncios" + (cfg.fbPaginas.length ? " e " + cfg.fbPaginas.length + " Página(s)" : "") +
+        (cfg.fbConta ? ". Conta em uso: " + (cfg.fbContaNome || cfg.fbConta) + "." : ". Agora toca na conta que você quer usar 👇")
+      : "✅ Token funcionando, mas nenhuma conta de anúncios apareceu pra este perfil.";
+    $("#fb-perfis")?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+  } catch (err) {
+    msg.textContent = "❌ Não conectou: " + err.message;
+    renderFbPerfis();
+  } finally { btn.disabled = false; }
+}
+$("#form-facebook").addEventListener("submit", (e) => { e.preventDefault(); conectarFacebook(); });
 $("#btn-fb-gasto").addEventListener("click", async () => {
+  const c = lerConfig();
+  if (!c.fbToken || !c.fbConta) { $("#msg-facebook").textContent = "Conecta o Facebook e escolhe uma conta primeiro 👇"; renderFbPerfis(); return; }
   if (window.AtomicPainel?.puxarCampanhasFacebook) await AtomicPainel.puxarCampanhasFacebook(true);
 });
 
@@ -385,6 +476,7 @@ $("#btn-salvar-webhooks").addEventListener("click", () => {
   $("#msg-webhooks").textContent = "Configurações salvas neste celular ✔";
 });
 carregarConfig();
+renderFbPerfis();
 preencherFormSom();
 
 // ---------- notificações personalizadas ----------
