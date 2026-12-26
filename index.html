@@ -10,7 +10,21 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="styles.css">
 </head>
-<body>
+<body class="bloqueado">
+<div id="tela-login" role="dialog" aria-label="Entrar no Atomic">
+  <div class="login-card">
+    <div class="logo">⚛</div><h2>Atomic</h2>
+    <p id="login-texto">Entre com seu usuário e senha.</p>
+    <form id="form-login">
+      <label>Usuário<input id="login-usuario" autocomplete="username" required placeholder="seu usuário"></label>
+      <label>Senha<input id="login-senha" type="password" autocomplete="current-password" required placeholder="sua senha"></label>
+      <label id="login-confirma-wrap" hidden>Repita a senha<input id="login-confirma" type="password" autocomplete="new-password" placeholder="repita a senha"></label>
+      <button type="submit" id="btn-login">Entrar</button>
+    </form>
+    <p id="msg-login" role="status"></p>
+    <p>🔒 Login guardado só neste celular, com a senha embaralhada (hash). Login de verdade, seguro em qualquer aparelho, exige o servidor publicado.</p>
+  </div>
+</div>
 <header>
   <div class="marca">
     <div class="logo" aria-hidden="true">⚛</div>
@@ -21,6 +35,7 @@
   </div>
   <div class="header-acoes">
     <button id="btn-instalar" hidden>Instalar</button>
+    <div class="icones-topo"><button id="btn-olho" aria-label="Ocultar valores" title="Ocultar valores">👁</button><button id="btn-sino" aria-label="Notificações" title="Notificações">🔔</button><button id="btn-atualizar" aria-label="Atualizar" title="Atualizar">↻</button></div>
     <button id="btn-ajustes-topo" aria-label="Ajustes" title="Ajustes">⚙</button>
   </div>
 </header>
@@ -33,6 +48,12 @@
 <main>
   <!-- INÍCIO -->
   <section id="tela-resumo" class="tela ativa">
+    <p class="saudacao"><span id="saudacao">Olá</span><strong id="saudacao-nome">Atomic</strong></p>
+    <div class="chips" id="chips-periodo"></div>
+    <div class="filtros-data" id="filtros-data" hidden><label>De<input type="date" id="data-inicio"></label><label>Até<input type="date" id="data-fim"></label></div>
+    <div class="chips" id="chips-plataforma"></div>
+    <div class="chips" id="chips-produto"></div>
+    <p class="ao-vivo" id="ao-vivo"><b>●</b> Ao vivo neste celular · venda pelo webhook quando o servidor estiver publicado</p>
     <div class="topo-oferta">
       <select id="seletor-oferta" aria-label="Oferta selecionada">
         <option>Acervo do Marceneiro</option>
@@ -82,13 +103,15 @@
       </div>
     </div>
 
-    <h2>Últimas vendas</h2>
+    <div id="painel-inicio"></div>
+    <h2>Últimas vendas <button type="button" class="chip" id="btn-ver-vendas" style="float:right">Ver todas →</button></h2>
     <ul id="lista-ultimas" class="lista"></ul>
     <p id="vazio-resumo" class="vazio">Nenhuma venda registrada ainda. Toque no <strong>+</strong> para lançar uma venda de teste, ou carregue os exemplos em <strong>Ajustes</strong> (⚙ no topo).</p>
   </section>
 
   <!-- VENDAS / OFERTAS -->
   <section id="tela-ofertas" class="tela">
+    <h2>Vendas</h2><div id="painel-vendas"></div>
     <h2>Vendas por oferta</h2>
     <ul id="lista-ofertas" class="lista"></ul>
     <p class="vazio" id="vazio-ofertas">Sem dados ainda — não verificado.</p>
@@ -100,6 +123,7 @@
 
   <!-- ANÚNCIOS / UTM -->
   <section id="tela-anuncios" class="tela">
+    <h2>Campanhas</h2><div id="painel-campanhas"></div>
     <h2>Campanhas e anúncios (UTM)</h2>
     <ul id="lista-anuncios" class="lista"></ul>
     <p class="vazio" id="vazio-anuncios">Sem dados ainda — não verificado.</p>
@@ -109,6 +133,10 @@
       <label>Campanha (utm_campaign)<input name="campanha" required placeholder="ex.: acervo-pt-01"></label>
       <label>Anúncio (utm_content)<input name="conteudo" placeholder="ex.: ct1"></label>
       <label>Gasto (R$ ou €)<input name="valor" type="number" step="0.01" min="0" required placeholder="0,00"></label>
+      <label>Conjunto<input name="conjunto" placeholder="ex.: conjunto 1"></label>
+      <div class="duas-colunas"><label>Impressões<input name="impressoes" type="number" min="0" step="1"></label><label>Cliques no link<input name="cliques" type="number" min="0" step="1"></label>
+      <label>Visitas à página<input name="visitas" type="number" min="0" step="1"></label><label>Checkouts iniciados (IC)<input name="ics" type="number" min="0" step="1"></label>
+      <label>Hook do vídeo %<input name="hook" type="number" min="0" max="100" step="0.1"></label><label>Retenção 75% %<input name="retencao" type="number" min="0" max="100" step="0.1"></label></div>
       <button type="submit">Salvar gasto</button>
     </form>
   </section>
@@ -130,6 +158,11 @@
       <label>Moeda
         <select name="moeda"><option>€</option><option>R$</option></select>
       </label>
+      <div class="duas-colunas"><label>Status<select name="status"><option value="aprovada">Aprovada</option><option value="pendente">Pendente</option><option value="recusada">Recusada</option><option value="reembolso">Reembolso</option><option value="chargeback">Chargeback</option></select></label>
+      <label>Tipo<select name="tipo"><option value="front">Front</option><option value="orderbump">Order bump</option><option value="upsell">Upsell</option></select></label>
+      <label>Forma de pagamento<select name="pagamento"><option>Pix</option><option>Cartão</option><option>MB WAY</option><option>Multibanco</option><option>Boleto</option><option>Outra</option></select></label>
+      <label>Plataforma<select name="plataforma"><option>Cakto</option><option>Wiven</option><option>Lastlink</option><option>Outra</option></select></label></div>
+      <label>utm_source (de onde veio)<input name="origemUtm" placeholder="ex.: meta"></label>
       <label>utm_campaign<input name="campanha" placeholder="ex.: acervo-pt-01"></label>
       <label>utm_content (anúncio)<input name="conteudo" placeholder="ex.: ct1"></label>
       <label class="check"><input type="checkbox" name="notificar" checked> Avisar com notificação neste celular</label>
@@ -147,6 +180,7 @@
       <div class="horario-card"><span>⏰</span><div><strong>Aviso sem venda</strong><small id="h-sem-venda">—</small></div></div>
       <div class="horario-card"><span>🎯</span><div><strong>Meta do dia</strong><small id="h-meta">—</small></div></div>
     </div>
+    <div id="painel-horarios"></div>
     <p class="nota">Os resumos tocam com o app aberto. Com o servidor publicado, tocam mesmo com o app fechado.</p>
     <button id="btn-horarios-ajustes" type="button">Configurar notificações e som</button>
   </section>
@@ -276,6 +310,19 @@
     <button id="btn-salvar-webhooks">Salvar configurações de webhook</button>
     <p id="msg-webhooks" class="nota" role="status"></p>
 
+    <h2>🎯 Regras e metas do painel</h2>
+    <form id="form-painel">
+      <div class="duas-colunas"><label>Meta do mês<input id="pn-meta-mes" type="number" min="0" step="0.01" placeholder="10000"></label>
+      <label>CPA máximo por venda<input id="pn-cpa-max" type="number" min="0" step="0.01" placeholder="30"></label>
+      <label>Custos de API no mês<input id="pn-custos-api" type="number" min="0" step="0.01" placeholder="0"></label>
+      <label>Taxas das plataformas %<input id="pn-taxas" type="number" min="0" step="0.1" placeholder="0"></label></div>
+      <button type="submit">Salvar regras e metas</button>
+    </form><p id="msg-painel" class="nota" role="status"></p>
+    <h2>👤 Minha conta</h2>
+    <p class="nota" id="conta-info">—</p>
+    <button id="btn-bloquear" class="secundario">Bloquear o Atomic agora</button>
+    <button id="btn-trocar-senha" class="secundario">Trocar usuário e senha</button>
+    <p class="nota">A senha fica guardada só neste celular, embaralhada (hash). Isso protege de quem pegar seu celular aberto, mas login de verdade e seguro em qualquer aparelho exige o servidor publicado.</p>
     <h2>🔒 Segurança</h2>
     <p class="nota">Seu token do Facebook e suas chaves ficam <strong>só neste celular</strong>. O app só usa o token para falar com o Facebook quando você toca em testar ou puxar o gasto. <strong>Nunca compartilhe</strong> token nem chave secreta com ninguém — quem tem o token mexe na sua conta de anúncios.</p>
 
@@ -297,5 +344,6 @@
 <script src="notificacoes.js"></script>
 <script src="som.js"></script>
 <script src="app.js"></script>
+<script src="painel.js"></script>
 </body>
 </html>

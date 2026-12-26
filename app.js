@@ -93,6 +93,7 @@ function render() {
       return g ? ` · gasto ${moeda(g)}` : " · gasto não verificado";
     });
   renderHorarios();
+  if (window.AtomicPainel) AtomicPainel.render(d);
 }
 
 // Gráfico de faturamento por hora (hoje), linha roxa neon; toque mostra a hora.
@@ -165,12 +166,15 @@ $("#form-venda").addEventListener("submit", async (e) => {
   const venda = {
     oferta: f.get("oferta"), valor: Number(f.get("valor")), moeda: f.get("moeda"),
     campanha: f.get("campanha") || "", conteudo: f.get("conteudo") || "",
+    status: f.get("status") || "aprovada", tipo: f.get("tipo") || "front",
+    pagamento: f.get("pagamento") || "", plataforma: f.get("plataforma") || "",
+    origemUtm: f.get("origemUtm") || "",
     data: new Date().toISOString(), origem: "manual"
   };
   const d = ler(); d.vendas.push(venda); salvar(d); render(); e.target.reset();
   $("#msg-registro").textContent = "Venda registrada ✔";
   const cfgNt = configNotificacoes();
-  if (f.get("notificar") && cfgNt.venda) {
+  if (f.get("notificar") && cfgNt.venda && venda.status === "aprovada") {
     const doDia = d.vendas.filter((v) => (v.data || "").slice(0, 10) === hoje());
     const m = NotificacoesPablo.mensagemVenda(venda, {
       vendasHoje: doDia.length,
@@ -185,7 +189,11 @@ $("#form-gasto").addEventListener("submit", (e) => {
   const f = new FormData(e.target);
   const d = ler();
   d.gastos.push({ campanha: f.get("campanha"), conteudo: f.get("conteudo") || "",
-                  valor: Number(f.get("valor")), data: new Date().toISOString() });
+                  valor: Number(f.get("valor")), conjunto: f.get("conjunto") || "",
+                  impressoes: Number(f.get("impressoes")) || 0, cliques: Number(f.get("cliques")) || 0,
+                  visitas: Number(f.get("visitas")) || 0, ics: Number(f.get("ics")) || 0,
+                  hook: Number(f.get("hook")) || 0, retencao: Number(f.get("retencao")) || 0,
+                  ativo: true, data: new Date().toISOString() });
   salvar(d); render(); e.target.reset();
 });
 
