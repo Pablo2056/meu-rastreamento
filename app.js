@@ -152,24 +152,6 @@ function agrupar(listaSel, vazioSel, vendas, chaveFn, extraFn) {
   $(vazioSel).hidden = mapa.size > 0;
 }
 
-// ---------- lançar gasto de campanha (venda só automática pelo webhook) ----------
-
-$("#form-gasto").addEventListener("submit", (e) => {
-  e.preventDefault();
-  const f = new FormData(e.target);
-  const d = ler();
-  d.gastos.push({ campanha: f.get("campanha"), conteudo: f.get("conteudo") || "",
-                  valor: Number(f.get("valor")), conjunto: f.get("conjunto") || "",
-                  impressoes: Number(f.get("impressoes")) || 0, cliques: Number(f.get("cliques")) || 0,
-                  visitas: Number(f.get("visitas")) || 0, ics: Number(f.get("ics")) || 0,
-                  hook: Number(f.get("hook")) || 0, retencao: Number(f.get("retencao")) || 0,
-                  ativo: true, data: new Date().toISOString() });
-  salvar(d); render(); e.target.reset();
-  const msg = $("#msg-gasto");
-  if (msg) msg.textContent = "Gasto salvo ✔ A campanha já aparece na lista acima.";
-  $("#painel-campanhas")?.scrollIntoView({ behavior: "smooth" });
-});
-
 // ---------- apagar dados ----------
 const apagar = () => { localStorage.removeItem(CHAVE); render(); };
 $("#btn-apagar").addEventListener("click", () => { if (confirm("Apagar todos os dados deste celular?")) apagar(); });

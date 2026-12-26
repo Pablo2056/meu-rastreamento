@@ -197,7 +197,7 @@
         <div class="funil-etapas">${etapas.map(([r]) => `<span>${r}</span>`).join("")}<span>Conversão</span></div>
         <div class="funil-barras">${etapas.map(([, n]) => `<i style="height:${baseFunil ? Math.max(3, n / baseFunil * 100) : 3}%"><b>${baseFunil ? pct(n / baseFunil * 100) : "0%"}</b></i>`).join("")}<i style="height:${cliques ? Math.max(3, aprovadas.length / cliques * 100) : 3}%"><b>${cliques ? pct(aprovadas.length / cliques * 100) : "0%"}</b></i></div>
         <div class="funil-etapas">${etapas.map(([, n]) => `<span><strong style="color:#fff">${n}</strong></span>`).join("")}<span><strong style="color:#fff">${cliques ? pct(aprovadas.length / cliques * 100) : "—"}</strong></span></div>
-        <p class="sub" style="margin-top:12px">${impressoes} viram o anúncio · ${impressoes ? pct(cliques / impressoes * 100) : "—"} clicaram · ${vendas.filter((v) => statusDe(v) === "recusada").length} cancelaram/recusaram. Preencha impressões, cliques, visitas e ICs ao lançar o gasto em Campanhas.</p>
+        <p class="sub" style="margin-top:12px">${impressoes} viram o anúncio · ${impressoes ? pct(cliques / impressoes * 100) : "—"} clicaram · ${vendas.filter((v) => statusDe(v) === "recusada").length} cancelaram/recusaram. Impressões e cliques vêm do Facebook conectado.</p>
       </div>
       <div class="cartao"><h2>Receita × gasto</h2><p class="sub">Por hora, no período. <span style="color:var(--azul-neon)">— Receita</span> · <span style="color:#fda4af">— Gasto</span></p>
         <div class="barras-hora">${receitaHora.map((v, i) => `<i title="${i}h receita ${fmt(v, moeda)} · gasto ${fmt(gastoHora[i], moeda)}" style="height:${Math.max(2, v / Math.max(...receitaHora, ...gastoHora, 1) * 100)}%"></i>`).join("")}</div>
@@ -354,7 +354,7 @@
       a.gasto += Number(g.valor || 0); a.cliques += Number(g.cliques || 0);
       a.impressoes += Number(g.impressoes || 0); a.visitas += Number(g.visitas || 0); a.ics += Number(g.ics || 0);
       if (g.origem === "meta-campanha") { a.fonte = "Facebook"; a.ativo = g.ativo !== false; }
-      else if (!a.fonte) a.fonte = "gasto lançado";
+      else if (!a.fonte) a.fonte = "salvo neste celular";
       if (g.ativo === false && g.origem !== "meta-campanha") a.ativo = false;
     }
     for (const v of aprovadas) {
@@ -406,7 +406,6 @@
       </div>`;
     $("#painel-campanhas").innerHTML = `
       <div class="camp-acoes">
-        <button type="button" id="btn-add-campanha">＋ Adicionar campanha / gasto</button>
         <button type="button" id="btn-puxar-fb" class="secundario" style="margin:0">${rotuloFb}</button>
       </div>
       ${cfg.fbAtualizado ? `<p class="nota" style="margin-top:10px">Facebook atualizado em ${new Date(cfg.fbAtualizado).toLocaleString("pt-BR")} · gasto de ${esc(cfg.fbPeriodo || "")}. Trocou o período nos filtros? Puxa de novo.</p>` : ""}
@@ -428,17 +427,13 @@
         <div class="vazio vazio-camp">
           <span class="vazio-icone">📣</span>
           <strong>Nenhuma campanha ainda</strong>
-          <p>Conecte o Facebook em Ajustes ou lance um gasto abaixo — a campanha aparece aqui.</p>
+          <p>Conecte o Facebook em Ajustes e escolha a conta — as campanhas aparecem aqui sozinhas.</p>
         </div>`}
       </div>
       <p class="nota">Venda liga na campanha pelo <strong>utm_campaign</strong> (nome ou ID da campanha do Facebook). Pausar aqui é só <strong>neste app</strong>; no Meta de verdade, pelo Gerenciador de Anúncios.</p>`;
     document.querySelectorAll("[data-aba]").forEach((b) => b.onclick = () => { abaCamp = b.dataset.aba; render(ler()); });
     $("#busca-camp").oninput = (e) => { buscaCamp = e.target.value.toLowerCase(); const v = e.target.value; render(ler()); const i = $("#busca-camp"); i.focus(); i.setSelectionRange(v.length, v.length); };
     $("#so-ativos").onchange = (e) => { soAtivos = e.target.checked; render(ler()); };
-    $("#btn-add-campanha").onclick = () => {
-      $("#titulo-gasto")?.scrollIntoView({ behavior: "smooth" });
-      setTimeout(() => document.querySelector('#form-gasto input[name="campanha"]')?.focus(), 350);
-    };
     $("#btn-puxar-fb").onclick = () => puxarCampanhasFacebook(true);
     $("#btn-csv").onclick = async () => {
       const csv = ["campanha;status;gasto;cliques;impressoes;vendas;faturamento;lucro;roas;cpa",
@@ -497,7 +492,7 @@
         ${criativos.size ? [...criativos.values()].sort((a, b) => b.hook - a.hook).map((c) => `
           <div class="criativo"><div class="linha"><span>${esc(c.nome)}</span><span>Hook ${pct(c.hook)} · Ret. ${pct(c.retencao)}</span></div>
           <div class="trilha"><i style="width:${Math.min(100, c.hook)}%"></i></div></div>`).join("")
-          : `<p class="sub">Sem criativos com hook/retenção ainda. Preencha ao lançar o gasto em Campanhas.</p>`}
+          : `<p class="sub">Sem criativos com hook/retenção ainda.</p>`}
         <p class="sub" style="margin-top:12px">Hook = quem deu play ÷ impressões. Retenção = quem viu 75% ÷ impressões.</p>
       </div>`;
   }
