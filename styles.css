@@ -186,3 +186,18 @@ details.nota ol{margin:10px 0;padding-left:20px;line-height:1.65}
 .interruptor{width:48px;height:28px;flex:0 0 48px;border-radius:999px;padding:3px;background:#263650;box-shadow:none}.interruptor i{display:block;width:22px;height:22px;border-radius:50%;background:#9fb0c9;transition:.18s}.interruptor.ligado{background:var(--azul-vivo)}.interruptor.ligado i{transform:translateX(20px);background:#fff}
 .criativo{margin-top:14px}.criativo .linha{display:flex;justify-content:space-between;font-size:13.5px}.trilha{height:8px;background:#1e2c47;border-radius:99px;overflow:hidden;margin-top:6px}.trilha i{display:block;height:100%;background:linear-gradient(90deg,#1d4ed8,#93c5fd);border-radius:99px}
 body.valores-ocultos .hero-valor strong,body.valores-ocultos .ticket strong,body.valores-ocultos .metrica strong,body.valores-ocultos .lista .linha strong:last-child{filter:blur(9px)}
+
+/* ---------- Ações rápidas (botão +) ---------- */
+.acoes-fundo{position:fixed;inset:0;background:rgba(2,6,16,.72);backdrop-filter:blur(3px);z-index:20}
+.acoes-folha{position:fixed;left:0;right:0;bottom:0;z-index:21;max-width:640px;margin:0 auto;max-height:88vh;overflow:auto;
+  background:linear-gradient(180deg,#0d1830,#050b18);border:1px solid var(--borda);border-bottom:0;border-radius:28px 28px 0 0;
+  padding:22px 18px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -18px 50px rgba(0,0,0,.75);animation:entrar .22s ease}
+.acoes-folha h2{margin:0 2px 16px;font-size:21px}
+.acoes-lista{display:grid;gap:10px}
+.acoes-lista button{background:#0a1222;border:1px solid var(--borda);border-radius:16px;padding:17px 18px;text-align:left;
+  font-size:16px;box-shadow:none;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.acoes-lista button small{color:var(--azul-neon);font-size:13px;font-weight:700;white-space:nowrap}
+.acoes-lista button.acoes-fechar{justify-content:center;background:var(--cartao2);color:#fff;margin-top:4px}
+.acoes-resultado{background:rgba(37,99,235,.14);border:1px solid rgba(56,189,248,.45);border-radius:18px;padding:16px;margin-bottom:14px;font-size:14px}
+.acoes-resultado h3{margin:0 0 10px;font-size:16px}
+.acoes-resultado .linha-item{padding:8px 0}

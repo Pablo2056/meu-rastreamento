@@ -34,7 +34,7 @@
 <main>
   <!-- INÍCIO -->
   <section id="tela-resumo" class="tela ativa">
-    <p class="saudacao"><span id="saudacao">Olá</span><strong id="saudacao-nome">Atomic</strong></p>
+    <p class="saudacao"><span id="saudacao">Boa tarde,</span><strong id="saudacao-nome">Pablo</strong></p>
     <div class="chips" id="chips-periodo"></div>
     <div class="filtros-data" id="filtros-data" hidden><label>De<input type="date" id="data-inicio"></label><label>Até<input type="date" id="data-fim"></label></div>
     <div class="chips" id="chips-plataforma"></div>
@@ -69,7 +69,7 @@
       <p class="hero-nota" id="m-faturamento-nota">não verificado</p>
     </div>
 
-    <div class="ticket">
+    <div class="ticket" id="cartao-financeiro">
       <div class="ticket-cabeca">
         <h2>Do anúncio ao ticket médio</h2>
         <button id="btn-ocultar-ticket" type="button">Ocultar</button>
@@ -92,12 +92,12 @@
     <div id="painel-inicio"></div>
     <h2>Últimas vendas <button type="button" class="chip" id="btn-ver-vendas" style="float:right">Ver todas →</button></h2>
     <ul id="lista-ultimas" class="lista"></ul>
-    <p id="vazio-resumo" class="vazio">Nenhuma venda registrada ainda. Toque no <strong>+</strong> para lançar uma venda de teste, ou carregue os exemplos em <strong>Ajustes</strong> (⚙ no topo).</p>
+    <p id="vazio-resumo" class="vazio">Nenhuma venda registrada ainda. Em <strong>Vendas → Registrar venda</strong> você lança uma de teste, ou carregue os exemplos em <strong>Ajustes</strong> (⚙ no topo).</p>
   </section>
 
   <!-- VENDAS / OFERTAS -->
   <section id="tela-ofertas" class="tela">
-    <h2>Vendas</h2><div id="painel-vendas"></div>
+    <h2>Vendas</h2><button type="button" id="btn-registrar-venda-vendas">＋ Registrar venda</button><div id="painel-vendas" style="margin-top:16px"></div>
     <h2>Vendas por oferta</h2>
     <ul id="lista-ofertas" class="lista"></ul>
     <p class="vazio" id="vazio-ofertas">Sem dados ainda — não verificado.</p>
@@ -147,7 +147,7 @@
       <div class="duas-colunas"><label>Status<select name="status"><option value="aprovada">Aprovada</option><option value="pendente">Pendente</option><option value="recusada">Recusada</option><option value="reembolso">Reembolso</option><option value="chargeback">Chargeback</option></select></label>
       <label>Tipo<select name="tipo"><option value="front">Front</option><option value="orderbump">Order bump</option><option value="upsell">Upsell</option></select></label>
       <label>Forma de pagamento<select name="pagamento"><option>Pix</option><option>Cartão</option><option>MB WAY</option><option>Multibanco</option><option>Boleto</option><option>Outra</option></select></label>
-      <label>Plataforma<select name="plataforma"><option>Cakto</option><option>Wiven</option><option>Lastlink</option><option>Outra</option></select></label></div>
+      <label>Plataforma<select name="plataforma"><option>Cakto</option><option>Wiven</option><option>Lastlink</option><option>Hotmart</option><option>Outra</option></select></label></div>
       <label>utm_source (de onde veio)<input name="origemUtm" placeholder="ex.: meta"></label>
       <label>utm_campaign<input name="campanha" placeholder="ex.: acervo-pt-01"></label>
       <label>utm_content (anúncio)<input name="conteudo" placeholder="ex.: ct1"></label>
@@ -264,34 +264,42 @@
       <p>Token de teste dura pouco (horas). Para durar, use token de <strong>usuário do sistema</strong> no Gerenciador de Negócios → Configurações → Usuários do sistema.</p>
     </details>
 
-    <h2>🔗 Webhooks (venda automática)</h2>
-    <p class="nota">Webhook é o aviso que o gateway manda pro seu servidor quando vende. <strong>Falta publicar o servidor gratuito</strong> (pasta <strong>servidor/</strong>, passo a passo no README dele). Depois é só colar a URL do servidor aqui embaixo e copiar o link de cada gateway.</p>
+    <h2>🔗 Conexões — venda automática de todos os gateways</h2>
+    <p class="nota"><strong>Pra todos:</strong> Cakto, Wiven, Lastlink e Hotmart. Cole a URL do seu servidor uma vez e o app monta <strong>um link pra cada gateway</strong>. Depois é só <strong>copiar o link de cada um e colar lá dentro do gateway</strong> (no produto, em Webhooks). É esse link colado lá que faz a venda cair aqui sozinha. <strong>Falta publicar o servidor gratuito</strong> (pasta <strong>servidor/</strong>, passo a passo no README dele).</p>
 
     <div class="gateway" data-gateway="cakto">
-      <h3>Cakto <small>· Acervo do Marceneiro</small></h3>
+      <h3>Cakto</h3>
       <label>URL do seu servidor<input class="wh-servidor" placeholder="https://seu-servidor.onrender.com"></label>
-      <label>Link do webhook (copia e cola na Cakto)<input class="wh-url" readonly placeholder="preenche a URL do servidor acima"></label>
-      <button type="button" class="btn-copiar secundario">Copiar link do webhook</button>
+      <label>Link pra colar dentro da Cakto<input class="wh-url" readonly placeholder="preenche a URL do servidor acima"></label>
+      <button type="button" class="btn-copiar secundario">Copiar link da Cakto</button>
       <label style="margin-top:10px">Chave secreta (opcional)<input class="wh-segredo" type="password" autocomplete="off" placeholder="se você criou uma no servidor"></label>
       <p class="nota">Na Cakto: seu produto → <strong>Webhooks</strong> → adicionar → cola o link → marca o evento de <strong>compra aprovada</strong> → salvar.</p>
     </div>
 
     <div class="gateway" data-gateway="wiven">
-      <h3>Wiven <small>· PsicoMapa</small></h3>
+      <h3>Wiven</h3>
       <label>URL do seu servidor<input class="wh-servidor" placeholder="https://seu-servidor.onrender.com"></label>
-      <label>Link do webhook (copia e cola na Wiven)<input class="wh-url" readonly placeholder="preenche a URL do servidor acima"></label>
-      <button type="button" class="btn-copiar secundario">Copiar link do webhook</button>
+      <label>Link pra colar dentro da Wiven<input class="wh-url" readonly placeholder="preenche a URL do servidor acima"></label>
+      <button type="button" class="btn-copiar secundario">Copiar link da Wiven</button>
       <label style="margin-top:10px">Chave secreta (opcional)<input class="wh-segredo" type="password" autocomplete="off" placeholder="se você criou uma no servidor"></label>
       <p class="nota">Na Wiven: seu produto → <strong>Integrações / Webhooks</strong> → cola o link → evento de <strong>compra aprovada</strong> → salvar.</p>
     </div>
 
     <div class="gateway" data-gateway="lastlink">
-      <h3>Lastlink <small>· Refrigeração na Prática</small></h3>
+      <h3>Lastlink</h3>
       <label>URL do seu servidor<input class="wh-servidor" placeholder="https://seu-servidor.onrender.com"></label>
-      <label>Link do webhook (copia e cola na Lastlink)<input class="wh-url" readonly placeholder="preenche a URL do servidor acima"></label>
-      <button type="button" class="btn-copiar secundario">Copiar link do webhook</button>
+      <label>Link pra colar dentro da Lastlink<input class="wh-url" readonly placeholder="preenche a URL do servidor acima"></label>
+      <button type="button" class="btn-copiar secundario">Copiar link da Lastlink</button>
       <label style="margin-top:10px">Chave secreta (opcional)<input class="wh-segredo" type="password" autocomplete="off" placeholder="se você criou uma no servidor"></label>
       <p class="nota">Na Lastlink: seu produto → <strong>Webhooks</strong> → cola o link → evento de <strong>compra aprovada</strong> → salvar.</p>
+    </div>
+    <div class="gateway" data-gateway="hotmart">
+      <h3>Hotmart</h3>
+      <label>URL do seu servidor<input class="wh-servidor" placeholder="https://seu-servidor.onrender.com"></label>
+      <label>Link pra colar dentro da Hotmart<input class="wh-url" readonly placeholder="preenche a URL do servidor acima"></label>
+      <button type="button" class="btn-copiar secundario">Copiar link da Hotmart</button>
+      <label style="margin-top:10px">Chave secreta (opcional)<input class="wh-segredo" type="password" autocomplete="off" placeholder="se você criou uma no servidor"></label>
+      <p class="nota">Na Hotmart: <strong>Ferramentas → Webhook</strong> → adicionar → cola o link → marca o evento de <strong>compra aprovada</strong> → salvar.</p>
     </div>
     <button id="btn-salvar-webhooks">Salvar configurações de webhook</button>
     <p id="msg-webhooks" class="nota" role="status"></p>
@@ -317,10 +325,28 @@
 <nav>
   <button data-tela="resumo" class="ativo"><span class="icone">⌂</span>Início</button>
   <button data-tela="anuncios"><span class="icone">📣</span>Campanhas</button>
-  <button data-tela="registrar" class="mais" aria-label="Registrar venda"><span>+</span></button>
+  <button type="button" id="btn-acoes-rapidas" class="mais" aria-label="Ações rápidas" aria-haspopup="dialog"><span>+</span></button>
   <button data-tela="ofertas"><span class="icone">🛒</span>Vendas</button>
   <button data-tela="horarios"><span class="icone">🕐</span>Horários</button>
 </nav>
+
+
+<div id="acoes-fundo" class="acoes-fundo" hidden></div>
+<section id="acoes-rapidas" class="acoes-folha" role="dialog" aria-modal="true" aria-labelledby="acoes-titulo" hidden>
+  <h2 id="acoes-titulo">Ações rápidas</h2>
+  <div id="acoes-resultado" class="acoes-resultado" hidden></div>
+  <div class="acoes-lista">
+    <button type="button" data-acao="financeiro">Financeiro</button>
+    <button type="button" data-acao="comparar">Comparar períodos</button>
+    <button type="button" data-acao="atualizar">Atualizar agora</button>
+    <button type="button" data-acao="som">Ligar/desligar som de venda <small id="acoes-som-estado"></small></button>
+    <button type="button" data-acao="olho">Mostrar/ocultar valores <small id="acoes-olho-estado"></small></button>
+    <button type="button" data-acao="notificacoes">Ativar notificações de venda</button>
+    <button type="button" data-acao="ajustes">Ajustes e regras</button>
+    <button type="button" data-acao="meta">Criar campanha no Meta ↗</button>
+    <button type="button" data-acao="fechar" class="acoes-fechar">Fechar</button>
+  </div>
+</section>
 
 <script src="notificacoes.js"></script>
 <script src="som.js"></script>

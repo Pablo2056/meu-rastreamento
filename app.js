@@ -20,7 +20,8 @@ function irPara(tela) {
   document.querySelectorAll(".tela").forEach((t) => t.classList.toggle("ativa", t.id === "tela-" + tela));
   window.scrollTo({ top: 0 });
 }
-document.querySelectorAll("nav button").forEach((b) => b.addEventListener("click", () => irPara(b.dataset.tela)));
+document.querySelectorAll("nav button[data-tela]").forEach((b) => b.addEventListener("click", () => irPara(b.dataset.tela)));
+$("#btn-registrar-venda-vendas")?.addEventListener("click", () => irPara("registrar"));
 $("#btn-ajustes-topo").addEventListener("click", () => irPara("ajustes"));
 $("#btn-horarios-ajustes").addEventListener("click", () => irPara("ajustes"));
 $("#seletor-oferta").addEventListener("change", render);
@@ -417,7 +418,7 @@ document.querySelectorAll(".gateway").forEach((g) => {
   g.querySelector(".btn-copiar").addEventListener("click", async () => {
     const url = g.querySelector(".wh-url").value;
     if (!url) { $("#msg-webhooks").textContent = "Preenche a URL do seu servidor primeiro."; return; }
-    try { await navigator.clipboard.writeText(url); $("#msg-webhooks").textContent = "Link copiado ✔ Cola lá no gateway."; }
+    try { await navigator.clipboard.writeText(url); $("#msg-webhooks").textContent = "Link copiado ✔ Cola lá dentro do gateway."; }
     catch { g.querySelector(".wh-url").select(); document.execCommand("copy"); $("#msg-webhooks").textContent = "Link copiado ✔"; }
   });
 });

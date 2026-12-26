@@ -4,7 +4,7 @@
    vendas por status e horários/criativos. Sem login: abre direto no painel. Sem dados de terceiros. */
 (function () {
   const $ = (s) => document.querySelector(s);
-  const CHAVE = "rastreamento-pablo-v1", CFG = "rastreamento-pablo-config-v1", CONTA = "atomic-conta-v1";
+  const CHAVE = "rastreamento-pablo-v1", CFG = "rastreamento-pablo-config-v1";
   const ler = () => { try { return JSON.parse(localStorage.getItem(CHAVE)) || { vendas: [], gastos: [] }; } catch { return { vendas: [], gastos: [] }; } };
   const lerCfg = () => { try { return JSON.parse(localStorage.getItem(CFG)) || {}; } catch { return {}; } };
   const salvarCfg = (c) => localStorage.setItem(CFG, JSON.stringify(c));
@@ -40,7 +40,7 @@
       `<button type="button" class="chip ${filtros.periodo === v ? "ativo" : ""}" data-periodo="${v}">${r}</button>`).join("");
     $("#filtros-data").hidden = filtros.periodo !== "personalizado";
     $("#data-inicio").value = filtros.inicio; $("#data-fim").value = filtros.fim;
-    $("#chips-plataforma").innerHTML = [["todas","Todas as plataformas"],["Cakto","Cakto"],["Wiven","Wiven"],["Lastlink","Lastlink"]]
+    $("#chips-plataforma").innerHTML = [["todas","Todas as plataformas"],["Cakto","Cakto"],["Wiven","Wiven"],["Lastlink","Lastlink"],["Hotmart","Hotmart"],["Outra","Outra"]]
       .map(([v, r]) => `<button type="button" class="chip ${filtros.plataforma === v ? "ativo" : ""}" data-plataforma="${v}">${r}</button>`).join("");
     $("#chips-produto").innerHTML = [["todos","Todos os produtos"],["Acervo do Marceneiro","Acervo"],["PsicoMapa","PsicoMapa"],["Refrigeração na Prática","Refrigeração"],["Outra","Outra"]]
       .map(([v, r]) => `<button type="button" class="chip ${filtros.produto === v ? "ativo" : ""}" data-produto="${esc(v)}">${r}</button>`).join("");
@@ -68,9 +68,8 @@
     const cfg = lerCfg(), regras = cfg.painel || {};
     chips();
     const h = new Date().getHours();
-    $("#saudacao").textContent = h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite";
-    const conta = contaSalva();
-    $("#saudacao-nome").textContent = conta ? conta.usuario : "Atomic";
+    $("#saudacao").textContent = (h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite") + ",";
+    $("#saudacao-nome").textContent = "Pablo";
 
     const [ini, fim] = intervalo();
     const dur = fim - ini, iniAnt = new Date(ini - dur);
@@ -79,7 +78,8 @@
       && (filtros.produto === "todos" || v.oferta === filtros.produto));
     const vendas = filtraV(d.vendas || [], ini, fim);
     const aprovadas = vendas.filter((v) => statusDe(v) === "aprovada");
-    const anteriores = filtraV(d.vendas || [], iniAnt, ini).filter((v) => statusDe(v) === "aprovada");
+    const vendasAnt = filtraV(d.vendas || [], iniAnt, ini);
+    const anteriores = vendasAnt.filter((v) => statusDe(v) === "aprovada");
     const campanhasVendas = new Set(aprovadas.map((v) => v.campanha).filter(Boolean));
     const gastos = (d.gastos || []).filter((g) => noPeriodo(g, ini, fim)
       && (filtros.produto === "todos" || campanhasVendas.has(g.campanha) || g.origem === "meta"));
@@ -92,6 +92,13 @@
     const lucro = faturamento - gasto - taxas - reembolsos - Number(regras.custosApi || 0) / 30;
     const cliques = soma(gastos, (g) => g.cliques), impressoes = soma(gastos, (g) => g.impressoes);
     const visitas = soma(gastos, (g) => g.visitas), ics = soma(gastos, (g) => g.ics);
+    const gastoAnterior = soma((d.gastos || []).filter((g) => noPeriodo(g, iniAnt, ini)), (g) => g.valor);
+    const reembAnterior = soma(vendasAnt.filter((v) => ["reembolso","chargeback"].includes(statusDe(v))), (v) => v.valor);
+    const lucroAnterior = fatAnterior - gastoAnterior - fatAnterior * Number(regras.taxas || 0) / 100 - reembAnterior;
+    window.__atomicResumo = { moeda, faturamento, fatAnterior, gasto, gastoAnterior, lucro, lucroAnterior,
+      vendas: aprovadas.length, vendasAnt: anteriores.length,
+      ticket: aprovadas.length ? faturamento / aprovadas.length : null,
+      ticketAnt: anteriores.length ? fatAnterior / anteriores.length : null };
     const pendentes = vendas.filter((v) => statusDe(v) === "pendente");
     const front = aprovadas.filter((v) => (v.tipo || "front") === "front");
     const bumps = aprovadas.filter((v) => v.tipo === "orderbump"), upsells = aprovadas.filter((v) => v.tipo === "upsell");
@@ -327,8 +334,6 @@
   }
 
   // ---------- sem login: abre direto no painel ----------
-  // A conta antiga (se existir) nao e apagada; so serve pra saudacao com o nome.
-  function contaSalva() { try { return JSON.parse(localStorage.getItem(CONTA)); } catch { return null; } }
 
   // ---------- topo / regras ----------
   $("#btn-olho").addEventListener("click", () => document.body.classList.toggle("valores-ocultos"));
@@ -347,6 +352,66 @@
       custosApi: Number($("#pn-custos-api").value) || 0, taxas: Number($("#pn-taxas").value) || 0 };
     salvarCfg(c); $("#msg-painel").textContent = "Regras e metas salvas ✔"; render(ler());
   });
+
+
+  // ---------- Ações rápidas (botão + central) ----------
+  const folha = $("#acoes-rapidas"), fundo = $("#acoes-fundo"), resultado = $("#acoes-resultado");
+  function estadoAcoes() {
+    const som = window.configSom ? configSom() : { ligado: true };
+    $("#acoes-som-estado").textContent = som.ligado ? "ligado" : "desligado";
+    $("#acoes-olho-estado").textContent = document.body.classList.contains("valores-ocultos") ? "ocultos" : "visíveis";
+  }
+  function abrirAcoes() { resultado.hidden = true; resultado.innerHTML = ""; estadoAcoes(); folha.hidden = false; fundo.hidden = false; }
+  function fecharAcoes() { folha.hidden = true; fundo.hidden = true; }
+  $("#btn-acoes-rapidas").addEventListener("click", abrirAcoes);
+  fundo.addEventListener("click", fecharAcoes);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !folha.hidden) fecharAcoes(); });
+  const mostrarResultado = (html) => { resultado.innerHTML = html; resultado.hidden = false; resultado.scrollIntoView({ behavior: "smooth", block: "nearest" }); };
+  const linhaComp = (rotulo, atual, anterior, formatar) => {
+    const dif = (atual == null || anterior == null || !anterior) ? "—" : pct((atual - anterior) / Math.abs(anterior) * 100);
+    return `<div class="linha-item"><div>${rotulo}<small>antes: ${anterior == null ? "—" : formatar(anterior)} · variação ${dif}</small></div><b>${atual == null ? "—" : formatar(atual)}</b></div>`;
+  };
+  document.querySelectorAll("[data-acao]").forEach((b) => b.addEventListener("click", async () => {
+    const acao = b.dataset.acao;
+    if (acao === "fechar") return fecharAcoes();
+    if (acao === "financeiro") { fecharAcoes(); irPara("resumo"); setTimeout(() => $("#cartao-financeiro")?.scrollIntoView({ behavior: "smooth" }), 60); return; }
+    if (acao === "comparar") {
+      render(ler());
+      const r = window.__atomicResumo || {};
+      const m = (v) => fmt(v, r.moeda);
+      mostrarResultado(`<h3>Comparar períodos</h3><p class="sub" style="margin:0 0 8px">Período escolhido nos filtros × período anterior do mesmo tamanho.</p>`
+        + linhaComp("Faturamento", r.vendas ? r.faturamento : null, r.vendasAnt ? r.fatAnterior : null, m)
+        + linhaComp("Lucro", (r.vendas || r.gasto) ? r.lucro : null, (r.vendasAnt || r.gastoAnterior) ? r.lucroAnterior : null, m)
+        + linhaComp("Gasto com anúncios", r.gasto || null, r.gastoAnterior || null, m)
+        + linhaComp("Vendas aprovadas", r.vendas || null, r.vendasAnt || null, (v) => v)
+        + linhaComp("Ticket médio", r.ticket, r.ticketAnt, m)
+        + ((!r.vendas && !r.vendasAnt) ? `<p class="sub" style="margin:10px 0 0">Sem vendas nos dois períodos ainda — nada pra comparar.</p>` : ""));
+      return;
+    }
+    if (acao === "atualizar") { if (window.render) window.render(); else render(ler()); mostrarResultado(`<h3>Atualizado ✔</h3><p class="sub" style="margin:0">Dados relidos neste celular agora.</p>`); return; }
+    if (acao === "som") {
+      const c = lerCfg(); c.som = { ligado: true, tipo: "caixa", volume: 80, ...(c.som || {}) };
+      c.som.ligado = !c.som.ligado; salvarCfg(c);
+      const caixa = $("#som-ligado"); if (caixa) caixa.checked = c.som.ligado;
+      estadoAcoes();
+      mostrarResultado(`<h3>Som de venda ${c.som.ligado ? "ligado 🔊" : "desligado 🔇"}</h3>`);
+      if (c.som.ligado && window.tocarSomVenda) tocarSomVenda();
+      return;
+    }
+    if (acao === "olho") { document.body.classList.toggle("valores-ocultos"); estadoAcoes(); return; }
+    if (acao === "notificacoes") {
+      if (!("Notification" in window)) return mostrarResultado(`<h3>Notificações</h3><p class="sub" style="margin:0">Este navegador não suporta notificações.</p>`);
+      if (Notification.permission !== "granted") await Notification.requestPermission();
+      if (window.estadoNotificacao) estadoNotificacao();
+      if (Notification.permission === "granted" && window.notificarLocal) {
+        await notificarLocal("🔔 Notificações de venda ativadas", "Quando cair venda, o Atomic avisa aqui. (teste)", "teste");
+        mostrarResultado(`<h3>Notificações ativadas ✔</h3><p class="sub" style="margin:0">Mandei um aviso de teste pra você ver.</p>`);
+      } else mostrarResultado(`<h3>Notificações bloqueadas</h3><p class="sub" style="margin:0">Libere nas configurações do navegador/app e toque de novo.</p>`);
+      return;
+    }
+    if (acao === "ajustes") { fecharAcoes(); irPara("ajustes"); setTimeout(() => $("#form-painel")?.scrollIntoView({ behavior: "smooth" }), 60); return; }
+    if (acao === "meta") { window.open("https://adsmanager.facebook.com/adsmanager/manage/campaigns", "_blank"); return; }
+  }));
 
   window.AtomicPainel = { render };
   render(ler());
