@@ -192,7 +192,7 @@
         <div class="funil-etapas">${etapas.map(([, n]) => `<span><strong style="color:#fff">${n}</strong></span>`).join("")}<span><strong style="color:#fff">${cliques ? pct(aprovadas.length / cliques * 100) : "—"}</strong></span></div>
         <p class="sub" style="margin-top:12px">${impressoes} viram o anúncio · ${impressoes ? pct(cliques / impressoes * 100) : "—"} clicaram · ${vendas.filter((v) => statusDe(v) === "recusada").length} cancelaram/recusaram. Preencha impressões, cliques, visitas e ICs ao lançar o gasto em Campanhas.</p>
       </div>
-      <div class="cartao"><h2>Receita × gasto</h2><p class="sub">Por hora, no período. <span style="color:var(--roxo-neon)">— Receita</span> · <span style="color:#fda4af">— Gasto</span></p>
+      <div class="cartao"><h2>Receita × gasto</h2><p class="sub">Por hora, no período. <span style="color:var(--azul-neon)">— Receita</span> · <span style="color:#fda4af">— Gasto</span></p>
         <div class="barras-hora">${receitaHora.map((v, i) => `<i title="${i}h receita ${fmt(v, moeda)} · gasto ${fmt(gastoHora[i], moeda)}" style="height:${Math.max(2, v / Math.max(...receitaHora, ...gastoHora, 1) * 100)}%"></i>`).join("")}</div>
         <div class="eixo"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>23h</span></div>
       </div>

@@ -122,9 +122,9 @@ function desenharGrafico(vendas, moedaSel) {
     `<defs><filter id="brilho" x="-20%" y="-40%" width="140%" height="180%">
        <feGaussianBlur stdDeviation="3.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
      </filter></defs>
-     <line x1="4" y1="${base}" x2="${W - 4}" y2="${base}" stroke="rgba(192,132,252,.55)" stroke-width="2"/>
-     <path d="${caminho}" fill="none" stroke="#c084fc" stroke-width="3.5" stroke-linecap="round" filter="url(#brilho)"/>
-     <circle cx="${x(agora)}" cy="${y(porHora[agora].valor)}" r="6" fill="#fff" stroke="#c084fc" stroke-width="3.5" filter="url(#brilho)"/>`;
+     <line x1="4" y1="${base}" x2="${W - 4}" y2="${base}" stroke="rgba(56,189,248,.55)" stroke-width="2"/>
+     <path d="${caminho}" fill="none" stroke="#38bdf8" stroke-width="3.5" stroke-linecap="round" filter="url(#brilho)"/>
+     <circle cx="${x(agora)}" cy="${y(porHora[agora].valor)}" r="6" fill="#fff" stroke="#38bdf8" stroke-width="3.5" filter="url(#brilho)"/>`;
 }
 $("#grafico-hora").addEventListener("click", (e) => {
   const svg = $("#grafico-hora"), tip = $("#grafico-tip");
