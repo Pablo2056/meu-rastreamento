@@ -146,6 +146,12 @@
 
     // Anúncios agregados (gasto + vendas por utm_content)
     const anuncios = new Map();
+    const listaMetaNivel = abaCamp === "conjuntos" ? (cfg.fbConjuntos || []) : abaCamp === "anuncios" ? (cfg.fbAnuncios || []) : [];
+    for (const c of listaMetaNivel) {
+      const a = pega(c.nome);
+      a.metaId = c.id; a.tipoMeta = abaCamp === "conjuntos" ? "conjunto" : "anúncio";
+      a.statusFb = c.status; a.ativo = c.status === "ACTIVE"; a.fonte = "Facebook";
+    }
     for (const g of gastos) {
       const k = g.conteudo || g.campanha || "sem anúncio";
       const a = anuncios.get(k) || { nome: k, campanha: g.campanha, conjunto: g.conjunto || "", gasto: 0, cliques: 0, impressoes: 0, visitas: 0, ics: 0, hook: 0, retencao: 0, ativo: g.ativo !== false, vendas: 0, faturamento: 0, bumps: 0, upsells: 0 };
@@ -299,15 +305,17 @@
     msgCamp = "Puxando suas campanhas do Facebook (" + rotuloPeriodo() + ")…";
     render(ler());
     try {
-      const [campanhasFb, insights] = await Promise.all([
+      const [campanhasFb, conjuntosFb, anunciosFb, insights] = await Promise.all([
         fbListar("act_" + conta, token, "/campaigns?fields=name,effective_status,status&limit=200"),
+        fbListar("act_" + conta, token, "/adsets?fields=name,effective_status,status,campaign_id&limit=200").catch(() => []),
+        fbListar("act_" + conta, token, "/ads?fields=name,effective_status,status,campaign_id,adset_id&limit=200").catch(() => []),
         fbListar("act_" + conta, token, "/insights?level=campaign&fields=campaign_id,campaign_name,spend,clicks,inline_link_clicks,impressions&limit=200&" + periodoFb())
       ]);
       const porId = new Map(insights.map((i) => [String(i.campaign_id), i]));
       const lista = campanhasFb.map((c) => {
         const i = porId.get(String(c.id)) || {};
         return { id: String(c.id), nome: c.name || i.campaign_name || ("Campanha " + c.id),
-          status: c.effective_status || c.status || "",
+          status: c.status || c.effective_status || "",
           gasto: Number(i.spend || 0), cliques: Number(i.inline_link_clicks ?? i.clicks ?? 0),
           impressoes: Number(i.impressions || 0) };
       });
@@ -318,6 +326,8 @@
 
       const cfg2 = lerCfg();
       cfg2.fbCampanhas = lista;
+      cfg2.fbConjuntos = conjuntosFb.map((c) => ({ id: String(c.id), nome: c.name || ("Conjunto " + c.id), status: c.status || c.effective_status || "", campanhaId: String(c.campaign_id || "") }));
+      cfg2.fbAnuncios = anunciosFb.map((c) => ({ id: String(c.id), nome: c.name || ("Anúncio " + c.id), status: c.status || c.effective_status || "", campanhaId: String(c.campaign_id || ""), conjuntoId: String(c.adset_id || "") }));
       cfg2.fbAtualizado = new Date().toISOString();
       cfg2.fbPeriodo = rotuloPeriodo();
       salvarCfg(cfg2);
@@ -359,23 +369,30 @@
     const pega = (nome) => {
       const a = mapa.get(nome) || { nome, campanha: "", conjunto: "", gasto: 0, cliques: 0, impressoes: 0,
         visitas: 0, ics: 0, vendas: 0, faturamento: 0, bumps: 0, upsells: 0,
-        ativo: true, statusFb: "", fonte: "", moeda: "" };
+        ativo: true, statusFb: "", fonte: "", moeda: "", metaId: "", tipoMeta: "" };
       mapa.set(nome, a); return a;
     };
     if (abaCamp === "campanhas") for (const c of fbLista) {
       const a = pega(c.nome);
+      a.metaId = c.id; a.tipoMeta = "campanha";
       a.statusFb = c.status; a.ativo = c.status === "ACTIVE"; a.fonte = "Facebook";
       // Campanha sem gasto no período continua aparecendo (gasto 0 de verdade).
       if (!gastos.some((g) => g.origem === "meta-campanha" && String(g.metaId) === c.id)) {
         a.gasto += Number(c.gasto || 0); a.cliques += Number(c.cliques || 0); a.impressoes += Number(c.impressoes || 0);
       }
     }
+    const listaMetaNivel = abaCamp === "conjuntos" ? (cfg.fbConjuntos || []) : abaCamp === "anuncios" ? (cfg.fbAnuncios || []) : [];
+    for (const c of listaMetaNivel) {
+      const a = pega(c.nome);
+      a.metaId = c.id; a.tipoMeta = abaCamp === "conjuntos" ? "conjunto" : "anúncio";
+      a.statusFb = c.status; a.ativo = c.status === "ACTIVE"; a.fonte = "Facebook";
+    }
     for (const g of gastos) {
       const a = pega(chaveGasto(g));
       a.campanha = g.campanha || a.campanha; a.conjunto = g.conjunto || a.conjunto;
       a.gasto += Number(g.valor || 0); a.cliques += Number(g.cliques || 0);
       a.impressoes += Number(g.impressoes || 0); a.visitas += Number(g.visitas || 0); a.ics += Number(g.ics || 0);
-      if (g.origem === "meta-campanha") { a.fonte = "Facebook"; a.ativo = g.ativo !== false; }
+      if (g.origem === "meta-campanha") { a.fonte = "Facebook"; a.ativo = g.ativo !== false; if (abaCamp === "campanhas" && g.metaId) { a.metaId = String(g.metaId); a.tipoMeta = "campanha"; if (!a.statusFb) a.statusFb = a.ativo ? "ACTIVE" : "PAUSED"; } }
       else if (!a.fonte) a.fonte = "salvo neste celular";
       if (g.ativo === false && g.origem !== "meta-campanha") a.ativo = false;
     }
@@ -413,6 +430,7 @@
           <div class="info"><strong>${esc(a.nome)}</strong>
             <small>${abaCamp === "campanhas" ? "utm_campaign" : abaCamp === "conjuntos" ? "conjunto" : "anúncio (utm_content)"}${a.campanha && a.campanha !== a.nome ? " · " + esc(a.campanha) : ""} · ${esc(a.fonte || "")}</small></div>
           <span class="selo ${statusTxt(a) === "Ativa" ? "ativa" : "pausada"}">${statusTxt(a)}</span>
+          ${a.metaId ? `<button type="button" class="interruptor ${statusTxt(a) === "Ativa" ? "ligado" : ""}" role="switch" aria-checked="${statusTxt(a) === "Ativa"}" aria-label="${statusTxt(a) === "Ativa" ? "Pausar" : "Ativar"} ${esc(a.tipoMeta || "campanha")} ${esc(a.nome)} no Meta" title="${statusTxt(a) === "Ativa" ? "Pausar" : "Ativar"} no Meta" data-meta-toggle="${esc(a.metaId)}" data-meta-nome="${esc(a.nome)}" data-meta-tipo="${esc(a.tipoMeta || "campanha")}" data-meta-ativo="${statusTxt(a) === "Ativa" ? "1" : "0"}"><i></i></button>` : ""}
         </div>
         <div class="camp-grade">
           ${metrica("Gasto", fmt(a.gasto, moeda))}
@@ -431,7 +449,7 @@
         <button type="button" id="btn-conectar-meta-ads" class="btn-meta-ads" style="margin:0">📘 Conectar no Meta Ads</button>
         ${rotuloFb ? `<button type="button" id="btn-puxar-fb" class="secundario" style="margin:0">${rotuloFb}</button>` : ""}
       </div>
-      <p class="nota" style="margin-top:10px">Toca, abre o <strong>Meta</strong>, você <strong>permite</strong> lá e volta pro Atomic pra escolher a conta.</p>
+      <p class="nota" style="margin-top:10px">Toca, abre o <strong>Meta</strong>, você <strong>permite</strong> lá e volta pro Atomic pra escolher a conta. <strong>Já conectou antes?</strong> Reconecta uma vez pra liberar <strong>ativar/desativar</strong> pelo interruptor.</p>
       ${cfg.fbAtualizado ? `<p class="nota" style="margin-top:10px">Facebook atualizado em ${new Date(cfg.fbAtualizado).toLocaleString("pt-BR")} · gasto de ${esc(cfg.fbPeriodo || "")}. Trocou o período nos filtros? Puxa de novo.</p>` : ""}
       ${msgCamp ? `<p class="nota" style="margin-top:10px" role="status">${esc(msgCamp)}</p>` : ""}
       <div class="abas-camp" style="margin-top:14px">
@@ -454,7 +472,7 @@
           <p>Toca em <strong>Conectar no Meta Ads</strong> aqui em cima, permite lá no Meta e escolhe a conta — as campanhas aparecem aqui sozinhas.</p>
         </div>`}
       </div>
-      <p class="nota">Venda liga na campanha pelo <strong>utm_campaign</strong> (nome ou ID da campanha do Facebook). Pausar aqui é só <strong>neste app</strong>; no Meta de verdade, pelo Gerenciador de Anúncios.</p>`;
+      <p class="nota">Venda liga na campanha pelo <strong>utm_campaign</strong> (nome ou ID da campanha do Facebook). O <strong>interruptor</strong> ativa/pausa <strong>no Meta de verdade</strong>. Se o Meta recusar por permissão, toca em <strong>Conectar no Meta Ads</strong> uma vez e permite de novo pra liberar ativar/desativar.</p>`;
     document.querySelectorAll("[data-aba]").forEach((b) => b.onclick = () => { abaCamp = b.dataset.aba; render(ler()); });
     $("#busca-camp").oninput = (e) => { buscaCamp = e.target.value.toLowerCase(); const v = e.target.value; render(ler()); const i = $("#busca-camp"); i.focus(); i.setSelectionRange(v.length, v.length); };
     $("#so-ativos").onchange = (e) => { soAtivos = e.target.checked; render(ler()); };
@@ -468,7 +486,7 @@
         client_id: "1226951763018543",
         redirect_uri: location.origin + location.pathname,
         response_type: "token",
-        scope: "ads_read,pages_show_list",
+        scope: "ads_read,ads_management,pages_show_list",
         state,
         auth_type: "rerequest"
       }));
@@ -482,6 +500,43 @@
       try { await navigator.clipboard.writeText(csv); alert("CSV copiado ✔"); } catch { alert(csv); }
     };
     $("#btn-meta").onclick = () => window.open("https://adsmanager.facebook.com/adsmanager/manage/campaigns", "_blank");
+    document.querySelectorAll("[data-meta-toggle]").forEach((b) => b.onclick = async () => {
+      const ativo = b.dataset.metaAtivo === "1";
+      const novo = ativo ? "PAUSED" : "ACTIVE";
+      const verbo = ativo ? "Pausar" : "Ativar";
+      if (!confirm(verbo + " " + (b.dataset.metaTipo || "campanha") + " \"" + b.dataset.metaNome + "\" no Meta?")) return;
+      const cfgT = lerCfg();
+      const token = String(cfgT.fbToken || "").trim();
+      if (!token) { msgCamp = "❌ Conecta no Meta Ads primeiro pra ativar/desativar."; render(ler()); return; }
+      b.disabled = true; b.setAttribute("aria-busy", "true");
+      try {
+        const r = await fetch("https://graph.facebook.com/v21.0/" + encodeURIComponent(b.dataset.metaToggle), {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({ status: novo, access_token: token })
+        });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || j.error) {
+          const m = (j.error && j.error.message) || ("erro " + r.status);
+          throw new Error(/permission|ads_management|(#200)|(#10)/i.test(m)
+            ? "o Meta recusou por permissão. Toca em Conectar no Meta Ads uma vez e permite de novo pra liberar ativar/desativar. (" + m + ")"
+            : /expired|session/i.test(m) ? "a permissão venceu. Toca em Conectar no Meta Ads e aprova de novo."
+            : "o Meta recusou: " + m);
+        }
+        const cfg2 = lerCfg();
+        for (const chave of ["fbCampanhas", "fbConjuntos", "fbAnuncios"])
+          for (const item of (cfg2[chave] || [])) if (String(item.id) === b.dataset.metaToggle) item.status = novo;
+        salvarCfg(cfg2);
+        const dados = ler();
+        for (const g of (dados.gastos || [])) if (String(g.metaId || "") === b.dataset.metaToggle) g.ativo = novo === "ACTIVE";
+        localStorage.setItem(CHAVE, JSON.stringify(dados));
+        msgCamp = "✅ " + (b.dataset.metaTipo || "Campanha") + " \"" + b.dataset.metaNome + "\" " + (novo === "ACTIVE" ? "ativada" : "pausada") + " no Meta.";
+        render(ler());
+      } catch (err) {
+        msgCamp = "❌ Não deu pra " + verbo.toLowerCase() + ": " + err.message;
+        render(ler());
+      }
+    });
     document.querySelectorAll("[data-toggle]").forEach((b) => b.onclick = () => {
       const dados = ler();
       dados.gastos.forEach((g) => {

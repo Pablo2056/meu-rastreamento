@@ -134,109 +134,24 @@
   <!-- AJUSTES -->
   <section id="tela-ajustes" class="tela">
     <h2>Configurações</h2>
-    <p class="nota">Aqui você mesmo conecta tudo, sem depender de ninguém. Preenche, toca em salvar e pronto. Fica tudo guardado só neste celular.</p>
+    <p class="nota">Tudo guardado só neste celular.</p>
 
-    <h2>🔔 Notificações</h2>
-    <div class="nota" id="estado-notificacao">Verificando permissão…</div>
-    <button id="btn-permissao">Ativar notificações</button>
-    <button id="btn-teste-notificacao" class="secundario">Testar notificação agora</button>
-
-    <h3 class="subtitulo-config">🔊 Som da venda</h3>
-    <form id="form-som">
-      <label class="check"><input type="checkbox" id="som-ligado"> Tocar som quando cair venda</label>
-      <label>Som
-        <select id="som-tipo">
-          <option value="caixa">Caixa registradora (cha-ching)</option>
-          <option value="moeda">Moedas caindo</option>
-          <option value="sino">Sino curto</option>
-        </select>
-      </label>
-      <label>Volume <span id="som-volume-valor"></span>
-        <input id="som-volume" type="range" min="0" max="100" step="5">
-      </label>
-      <button type="button" id="btn-testar-som" class="secundario">▶ Ouvir o som</button>
-      <button type="submit">Salvar som</button>
-    </form>
-    <p id="msg-som" class="nota" role="status"></p>
-    <p class="nota">Com o app aberto, toca esse som aqui na hora. Com o app fechado, quem manda no som é o Android: você escolhe o som do app nas configurações do celular.</p>
-
-    <h3 class="subtitulo-config">Notificação personalizada</h3>
-    <p class="nota">A mensagem muda conforme a venda: primeira do dia, venda boa, venda grande e meta batida têm aviso próprio. Liga e desliga do seu jeito:</p>
-    <form id="form-notificacoes">
-      <label class="check"><input type="checkbox" id="nt-venda"> Avisar a cada venda</label>
-      <label class="check"><input type="checkbox" id="nt-primeira"> Mensagem especial na primeira venda do dia</label>
-      <label class="check"><input type="checkbox" id="nt-meta"> Avisar quando bater a meta do dia</label>
-      <div class="duas-colunas">
-        <label>Meta de vendas por dia<input id="nt-meta-vendas" type="number" min="0" step="1" placeholder="10"></label>
-        <label>Meta de faturamento por dia<input id="nt-meta-fat" type="number" min="0" step="0.01" placeholder="0 = sem meta"></label>
-        <label>Venda boa a partir de<input id="nt-venda-boa" type="number" min="0" step="0.01" placeholder="50"></label>
-        <label>Venda grande a partir de<input id="nt-venda-grande" type="number" min="0" step="0.01" placeholder="100"></label>
-      </div>
-      <label class="check"><input type="checkbox" id="nt-meio-dia"> Resumo do meio-dia (como foi a manhã)</label>
-      <label>Horário do resumo do meio-dia<input id="nt-hora-meio-dia" type="time"></label>
-      <label class="check"><input type="checkbox" id="nt-fim-dia"> Resumo do fim do dia</label>
-      <label>Horário do resumo do fim do dia<input id="nt-hora-fim-dia" type="time"></label>
-      <label class="check"><input type="checkbox" id="nt-sem-venda"> Avisar se ficar muito tempo sem vender</label>
-      <label>Horas sem venda para avisar<input id="nt-horas-sem-venda" type="number" min="1" step="1" placeholder="4"></label>
-      <button type="submit">Salvar notificações</button>
-    </form>
-    <p id="msg-notificacoes" class="nota" role="status"></p>
-    <p class="nota">Resumo por horário e aviso sem venda tocam <strong>com o app aberto</strong> neste celular. Com o <strong>servidor publicado</strong>, eles tocam mesmo com o app fechado — o servidor já vem preparado para isso.</p>
-
-    <h3 class="subtitulo-config">Testar cada notificação</h3>
-    <div class="grade-testes">
-      <button type="button" class="secundario btn-teste-tipo" data-tipo="venda">Venda comum</button>
-      <button type="button" class="secundario btn-teste-tipo" data-tipo="boa">Venda boa</button>
-      <button type="button" class="secundario btn-teste-tipo" data-tipo="grande">Venda grande</button>
-      <button type="button" class="secundario btn-teste-tipo" data-tipo="primeira">Primeira do dia</button>
-      <button type="button" class="secundario btn-teste-tipo" data-tipo="meta">Meta batida</button>
-      <button type="button" class="secundario btn-teste-tipo" data-tipo="meio-dia">Resumo meio-dia</button>
-      <button type="button" class="secundario btn-teste-tipo" data-tipo="fim-dia">Resumo fim do dia</button>
-      <button type="button" class="secundario btn-teste-tipo" data-tipo="sem-venda">Sem venda</button>
-    </div>
-    <label style="margin-top:14px">Chave pública VAPID (do seu servidor)
-      <input id="vapid" placeholder="cole aqui a chave pública">
-    </label>
-    <button id="btn-push" class="secundario">Ligar aviso de venda (app fechado)</button>
-    <p id="msg-push" class="nota" role="status"></p>
-
-    <h2>📘 Facebook / Meta Ads</h2>
-    <p class="nota">Toque em <strong>Conectar no Meta Ads</strong>: abre a <strong>tela oficial do Meta</strong> pedindo permissão (igual à UTMify). Você permite lá, volta pro Atomic e <strong>escolhe a conta</strong> tocando nela. Aí as campanhas dela vêm sozinhas.</p>
+    <details class="config-secao" open>
+      <summary><span>📘 Meta Ads</span><small>Conectar e escolher a conta</small></summary>
+      <div class="config-corpo">
+<p class="nota">Toca, permite no Meta e escolhe a conta. Já conectou? Reconecta uma vez pra liberar ativar/desativar.</p>
     <button type="button" id="btn-fb-oauth" class="btn-meta-ads">📘 Conectar no Meta Ads</button>
     <p id="msg-facebook" class="nota" role="status"></p>
     <button type="button" id="btn-fb-gasto" class="secundario">Puxar campanhas da conta escolhida</button>
     <div id="fb-perfis" aria-live="polite"></div>
-    <details class="nota" id="fb-avancado"><summary><strong>Avançado — ID do app da Meta (já preenchido)</strong></summary>
-      <label style="margin-top:10px">ID do app da Meta
-        <input id="fb-app-id" inputmode="numeric" autocomplete="off" value="1226951763018543" placeholder="ID do seu app da Meta">
-      </label>
-      <p class="nota">Não precisa mexer aqui: o Atomic já usa esse ID sozinho. Se o campo ficar vazio ou inválido, ele volta automaticamente para o ID padrão.</p>
-      <label>URL de retorno configurada no app
-        <input id="fb-redirect-uri" readonly value="">
-      </label>
+      </div>
     </details>
-    <form id="form-facebook">
-      <details class="nota" id="fb-token-reserva"><summary><strong>Sem ID do app? Conectar com token (reserva)</strong></summary>
-        <label style="margin-top:10px">Token de acesso do Facebook
-          <input id="fb-token" type="password" autocomplete="off" placeholder="cole o token aqui">
-        </label>
-        <button type="submit" id="btn-fb-conectar" class="secundario">Conectar com token</button>
-        <ol>
-          <li>Em <strong>developers.facebook.com</strong>, no seu app, abre Ferramentas → <strong>Explorador da Graph API</strong>.</li>
-          <li>Clica em <strong>Gerar token de acesso</strong> e marca <strong>ads_read</strong> (contas/campanhas) e <strong>pages_show_list</strong> (suas Páginas).</li>
-          <li>Copia o token, cola aqui e toca em <strong>Conectar com token</strong>. Suas contas aparecem pra você escolher.</li>
-        </ol>
-        <p>Token de teste dura pouco (horas). Para durar, use token de <strong>usuário do sistema</strong> no Gerenciador de Negócios → Configurações → Usuários do sistema.</p>
-      </details>
-      <details class="nota" style="margin-top:12px"><summary>Conta escolhida (manual, se precisar)</summary>
-        <label style="margin-top:10px">ID da conta de anúncios
-          <input id="fb-conta" inputmode="numeric" placeholder="ex.: act_123456789 ou só os números">
-        </label>
-      </details>
-    </form>
 
-    <h2>🔗 Conexões — venda automática de todos os gateways</h2>
-    <p class="nota"><strong>Pra todos:</strong> Cakto, Wiven, Lastlink e Hotmart. Cole a URL do seu servidor uma vez e o app monta <strong>um link pra cada gateway</strong>. Depois é só <strong>copiar o link de cada um e colar lá dentro do gateway</strong> (no produto, em Webhooks). É esse link colado lá que faz a venda cair aqui sozinha. <strong>Falta publicar o servidor gratuito</strong> (pasta <strong>servidor/</strong>, passo a passo no README dele).</p>
+    <details class="config-secao">
+      <summary><span>🔗 Vendas automáticas</span><small>Webhook de todos os gateways</small></summary>
+      <div class="config-corpo">
+
+    <p class="nota">Cole a URL do servidor uma vez, copie o link de cada gateway e cole lá dentro dele, em Webhooks, evento compra aprovada.</p>
 
     <div class="gateway" data-gateway="cakto">
       <h3>Cakto</h3>
@@ -274,8 +189,76 @@
     </div>
     <button id="btn-salvar-webhooks">Salvar configurações de webhook</button>
     <p id="msg-webhooks" class="nota" role="status"></p>
+      </div>
+    </details>
 
-    <h2>🎯 Regras e metas do painel</h2>
+    <details class="config-secao">
+      <summary><span>🔔 Notificações e som</span><small>Avisos de venda e resumos</small></summary>
+      <div class="config-corpo">
+<div class="nota" id="estado-notificacao">Verificando permissão…</div>
+    <button id="btn-permissao">Ativar notificações</button>
+    <button id="btn-teste-notificacao" class="secundario">Testar notificação agora</button>
+
+    <h3 class="subtitulo-config">🔊 Som da venda</h3>
+    <form id="form-som">
+      <label class="check"><input type="checkbox" id="som-ligado"> Tocar som quando cair venda</label>
+      <label>Som
+        <select id="som-tipo">
+          <option value="caixa">Caixa registradora (cha-ching)</option>
+          <option value="moeda">Moedas caindo</option>
+          <option value="sino">Sino curto</option>
+        </select>
+      </label>
+      <label>Volume <span id="som-volume-valor"></span>
+        <input id="som-volume" type="range" min="0" max="100" step="5">
+      </label>
+      <button type="button" id="btn-testar-som" class="secundario">▶ Ouvir o som</button>
+      <button type="submit">Salvar som</button>
+    </form>
+    <p id="msg-som" class="nota" role="status"></p>
+    <p class="nota">App fechado: quem manda no som é o Android.</p>
+
+    <h3 class="subtitulo-config">Notificação personalizada</h3>
+    
+    <form id="form-notificacoes">
+      <label class="check"><input type="checkbox" id="nt-venda"> Avisar a cada venda</label>
+      <label class="check"><input type="checkbox" id="nt-primeira"> Mensagem especial na primeira venda do dia</label>
+      <label class="check"><input type="checkbox" id="nt-meta"> Avisar quando bater a meta do dia</label>
+      <div class="duas-colunas">
+        <label>Meta de vendas por dia<input id="nt-meta-vendas" type="number" min="0" step="1" placeholder="10"></label>
+        <label>Meta de faturamento por dia<input id="nt-meta-fat" type="number" min="0" step="0.01" placeholder="0 = sem meta"></label>
+        <label>Venda boa a partir de<input id="nt-venda-boa" type="number" min="0" step="0.01" placeholder="50"></label>
+        <label>Venda grande a partir de<input id="nt-venda-grande" type="number" min="0" step="0.01" placeholder="100"></label>
+      </div>
+      <label class="check"><input type="checkbox" id="nt-meio-dia"> Resumo do meio-dia (como foi a manhã)</label>
+      <label>Horário do resumo do meio-dia<input id="nt-hora-meio-dia" type="time"></label>
+      <label class="check"><input type="checkbox" id="nt-fim-dia"> Resumo do fim do dia</label>
+      <label>Horário do resumo do fim do dia<input id="nt-hora-fim-dia" type="time"></label>
+      <label class="check"><input type="checkbox" id="nt-sem-venda"> Avisar se ficar muito tempo sem vender</label>
+      <label>Horas sem venda para avisar<input id="nt-horas-sem-venda" type="number" min="1" step="1" placeholder="4"></label>
+      <button type="submit">Salvar notificações</button>
+    </form>
+    <p id="msg-notificacoes" class="nota" role="status"></p>
+    <p class="nota">Resumos por horário tocam com o app aberto; com servidor, também fechado.</p>
+
+    <h3 class="subtitulo-config">Testar cada notificação</h3>
+    <div class="grade-testes">
+      <button type="button" class="secundario btn-teste-tipo" data-tipo="venda">Venda comum</button>
+      <button type="button" class="secundario btn-teste-tipo" data-tipo="boa">Venda boa</button>
+      <button type="button" class="secundario btn-teste-tipo" data-tipo="grande">Venda grande</button>
+      <button type="button" class="secundario btn-teste-tipo" data-tipo="primeira">Primeira do dia</button>
+      <button type="button" class="secundario btn-teste-tipo" data-tipo="meta">Meta batida</button>
+      <button type="button" class="secundario btn-teste-tipo" data-tipo="meio-dia">Resumo meio-dia</button>
+      <button type="button" class="secundario btn-teste-tipo" data-tipo="fim-dia">Resumo fim do dia</button>
+      <button type="button" class="secundario btn-teste-tipo" data-tipo="sem-venda">Sem venda</button>
+    </div>
+      </div>
+    </details>
+
+    <details class="config-secao">
+      <summary><span>🎯 Meta do mês e regras</span><small>Meta, CPA, custos e taxas</small></summary>
+      <div class="config-corpo">
+
     <form id="form-painel">
       <div class="duas-colunas"><label>Meta do mês<input id="pn-meta-mes" type="number" min="0" step="0.01" placeholder="10000"></label>
       <label>CPA máximo por venda<input id="pn-cpa-max" type="number" min="0" step="0.01" placeholder="30"></label>
@@ -283,12 +266,54 @@
       <label>Taxas das plataformas %<input id="pn-taxas" type="number" min="0" step="0.1" placeholder="0"></label></div>
       <button type="submit">Salvar regras e metas</button>
     </form><p id="msg-painel" class="nota" role="status"></p>
-    <h2>🔒 Segurança</h2>
-    <p class="nota">Seu token do Facebook e suas chaves ficam <strong>só neste celular</strong>. O app só usa o token para falar com o Facebook quando você toca em testar ou puxar o gasto. <strong>Nunca compartilhe</strong> token nem chave secreta com ninguém — quem tem o token mexe na sua conta de anúncios.</p>
+      </div>
+    </details>
 
-    <h2>Dados</h2>
+    <details class="config-secao">
+      <summary><span>⚙️ Avançado</span><small>ID do app, token, servidor e dados</small></summary>
+      <div class="config-corpo">
+<details class="nota" id="fb-avancado"><summary><strong>Avançado — ID do app da Meta (já preenchido)</strong></summary>
+      <label style="margin-top:10px">ID do app da Meta
+        <input id="fb-app-id" inputmode="numeric" autocomplete="off" value="1226951763018543" placeholder="ID do seu app da Meta">
+      </label>
+      <p class="nota">Não precisa mexer aqui: o Atomic já usa esse ID sozinho. Se o campo ficar vazio ou inválido, ele volta automaticamente para o ID padrão.</p>
+      <label>URL de retorno configurada no app
+        <input id="fb-redirect-uri" readonly value="">
+      </label>
+    </details>
+    <form id="form-facebook">
+      <details class="nota" id="fb-token-reserva"><summary><strong>Sem ID do app? Conectar com token (reserva)</strong></summary>
+        <label style="margin-top:10px">Token de acesso do Facebook
+          <input id="fb-token" type="password" autocomplete="off" placeholder="cole o token aqui">
+        </label>
+        <button type="submit" id="btn-fb-conectar" class="secundario">Conectar com token</button>
+        <ol>
+          <li>Em <strong>developers.facebook.com</strong>, no seu app, abre Ferramentas → <strong>Explorador da Graph API</strong>.</li>
+          <li>Clica em <strong>Gerar token de acesso</strong> e marca <strong>ads_read</strong> (contas/campanhas), <strong>ads_management</strong> (ativar/desativar) e <strong>pages_show_list</strong> (suas Páginas).</li>
+          <li>Copia o token, cola aqui e toca em <strong>Conectar com token</strong>. Suas contas aparecem pra você escolher.</li>
+        </ol>
+        <p>Token de teste dura pouco (horas). Para durar, use token de <strong>usuário do sistema</strong> no Gerenciador de Negócios → Configurações → Usuários do sistema.</p>
+      </details>
+      <details class="nota" style="margin-top:12px"><summary>Conta escolhida (manual, se precisar)</summary>
+        <label style="margin-top:10px">ID da conta de anúncios
+          <input id="fb-conta" inputmode="numeric" placeholder="ex.: act_123456789 ou só os números">
+        </label>
+      </details>
+    </form>
+    <h3 class="subtitulo-config">Servidor de avisos (app fechado)</h3>
+    <label style="margin-top:14px">Chave pública VAPID (do seu servidor)
+      <input id="vapid" placeholder="cole aqui a chave pública">
+    </label>
+    <button id="btn-push" class="secundario">Ligar aviso de venda (app fechado)</button>
+    <p id="msg-push" class="nota" role="status"></p>
+    <h3 class="subtitulo-config">🔒 Segurança</h3>
+    <p class="nota">Token e chaves ficam só neste celular. Nunca compartilhe.</p>
+
+    <h3 class="subtitulo-config">Dados</h3>
     <button id="btn-apagar" class="perigo">Apagar todos os dados deste celular</button>
     <p class="nota">Os dados ficam salvos só neste celular. Com o servidor ligado, as vendas chegam pelo webhook e o aviso toca mesmo com o app fechado.</p>
+      </div>
+    </details>
   </section>
 </main>
 

@@ -323,7 +323,7 @@ async function fbFetch(url) {
   if (!r.ok || j.error) {
     const m = (j.error && j.error.message) || ("erro " + r.status);
     if (/expired|session/i.test(m)) throw new Error("a permissão venceu. Toca em Conectar no Meta Ads e aprova de novo.");
-    if (/permission|ads_read/i.test(m)) throw new Error("o token não tem permissão de leitura de anúncios (ads_read).");
+    if (/permission|ads_read|ads_management/i.test(m)) throw new Error("o token não tem permissão de anúncios. Reconecta no Meta Ads uma vez pra liberar ler e ativar/desativar.");
     throw new Error(m);
   }
   return j;
@@ -393,7 +393,7 @@ function renderFbPerfis() {
     const conta = (cfg.fbContas || []).find((a) => fbContaNormalizada(a.id || a.account_id) === r.value);
     cfg.fbConta = r.value;
     cfg.fbContaNome = conta ? conta.nome : "";
-    cfg.fbCampanhas = []; cfg.fbAtualizado = 0;
+    cfg.fbCampanhas = []; cfg.fbConjuntos = []; cfg.fbAnuncios = []; cfg.fbAtualizado = 0;
     salvarConfig(cfg);
     $("#fb-conta").value = cfg.fbConta;
     renderFbPerfis();
@@ -468,7 +468,7 @@ function iniciarOAuthFacebook() {
     client_id: appId,
     redirect_uri: fbRedirectUri(),
     response_type: "token",
-    scope: "ads_read,pages_show_list",
+    scope: "ads_read,ads_management,pages_show_list",
     state,
     auth_type: "rerequest"
   });
