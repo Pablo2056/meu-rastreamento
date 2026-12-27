@@ -250,6 +250,14 @@ body.valores-ocultos .hero-valor strong,body.valores-ocultos .hero-fat strong,bo
   color:#fff;background:linear-gradient(135deg,#38bdf8,#2563eb 55%,#1d4ed8);border:1px solid rgba(147,197,253,.65);
   box-shadow:0 14px 34px -12px rgba(37,99,235,.95),inset 0 1px 0 rgba(255,255,255,.35)}
 .btn-meta-ads:active{transform:scale(.985)}
+/* Validade/renovação da permissão do Meta */
+.fb-token-status{margin:0 0 12px}
+.fb-token-status.token-vencido,.alerta-token.token-vencido{border-color:#f59e0b;background:linear-gradient(145deg,#2a1a05,#171006)}
+.fb-token-status.token-perto,.alerta-token.token-perto{border-color:#38bdf8}
+.alerta-token{border:1.5px solid var(--borda);border-radius:var(--raio);padding:16px;margin:0 0 14px;background:var(--cartao)}
+.alerta-token strong{display:block;font-size:17px;margin-bottom:6px}
+.alerta-token p{margin:0 0 14px;color:#c3d4ee;font-size:14px;line-height:1.55}
+.btn-reconectar-meta{width:100%;margin:0}
 .campo-destaque{outline:3px solid #38bdf8!important;outline-offset:2px;box-shadow:0 0 0 6px rgba(56,189,248,.25)}
 
 /* ---------- Otimização: toque, datas e seletores fechados ---------- */

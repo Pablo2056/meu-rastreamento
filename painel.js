@@ -265,14 +265,46 @@
   };
   const rotuloPeriodo = () => ({ hoje: "hoje", ontem: "ontem", "7": "últimos 7 dias", "14": "últimos 14 dias", "30": "últimos 30 dias", mes: "este mês", personalizado: "período escolhido" }[filtros.periodo] || "hoje");
 
+  const estadoTokenMeta = () => window.AtomicMetaAds?.estadoToken
+    ? AtomicMetaAds.estadoToken(lerCfg())
+    : { temToken: !!lerCfg().fbToken, vencido: !!lerCfg().fbTokenVencido, pertoDeVencer: false, expiraEm: Number(lerCfg().fbTokenExpiraEm || 0), restanteMs: null };
+  function erroMeta(j, status) {
+    const m = (j?.error && j.error.message) || ("erro " + status);
+    const codigo = Number(j?.error?.code || 0);
+    let erro;
+    if (codigo === 190 || /error validating access token|session has expired|token.*(expired|invalid)|expired.*token/i.test(m)) {
+      window.AtomicMetaAds?.marcarTokenVencido?.();
+      erro = new Error("o token venceu.");
+      erro.tokenVencido = true;
+    } else if (/permission|ads_read|ads_management|(#200)|(#10)/i.test(m)) {
+      erro = new Error("o Meta recusou por permissão. Reconecta no Meta Ads uma vez e permite de novo. (" + m + ")");
+    } else erro = new Error(m);
+    erro.codigoMeta = codigo;
+    return erro;
+  }
   async function fbGet(url) {
     const r = await fetch(url);
     const j = await r.json().catch(() => ({}));
+    if (!r.ok || j.error) throw erroMeta(j, r.status);
+    return j;
+  }
+  // POST no Meta (ativar/pausar, orçamento): se o token venceu (190), tenta
+  // renovar sozinho pelo SDK e repete a ação uma vez com o token novo.
+  async function postMeta(id, params, jaTentouRenovar) {
+    const token = String(lerCfg().fbToken || "").trim();
+    if (!token) throw new Error("conecta no Meta Ads primeiro.");
+    const r = await fetch("https://graph.facebook.com/v21.0/" + encodeURIComponent(id), {
+      method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ ...params, access_token: token }) });
+    const j = await r.json().catch(() => ({}));
     if (!r.ok || j.error) {
-      const m = (j.error && j.error.message) || ("erro " + r.status);
-      if (/expired|session/i.test(m)) throw new Error("o token venceu. Gera um novo em Ajustes → Facebook.");
-      if (/permission|ads_read/i.test(m)) throw new Error("o token não tem permissão de leitura de anúncios (ads_read).");
-      throw new Error(m);
+      const erro = erroMeta(j, r.status);
+      if (erro.tokenVencido && !jaTentouRenovar && window.AtomicMetaAds?.tentarRenovarToken) {
+        const renovou = await AtomicMetaAds.tentarRenovarToken({ forcar: true, puxarAutomatico: false });
+        if (renovou) return postMeta(id, params, true);
+        throw new Error("o token venceu e não deu pra renovar sozinho. Toca em Reconectar no Meta Ads aqui em cima, aprova lá e tenta de novo.");
+      }
+      throw erro;
     }
     return j;
   }
@@ -288,8 +320,24 @@
     return itens;
   }
 
-  async function puxarCampanhasFacebook(mostrarMsg) {
+  async function puxarCampanhasFacebook(mostrarMsg, jaTentouRenovar) {
     if (puxandoFb) return;
+    // Token vencido ou perto de vencer: tenta renovar sozinho pelo SDK
+    // antes de puxar. Se não der e já venceu, não puxa com token morto e
+    // não apaga nada — a tela mostra o botão grande Reconectar.
+    const estadoAntes = estadoTokenMeta();
+    if ((estadoAntes.vencido || estadoAntes.pertoDeVencer) && window.AtomicMetaAds?.tentarRenovarToken) {
+      msgCamp = "⏰ A permissão do Meta " + (estadoAntes.vencido ? "venceu" : "tá perto de vencer") + " — tentando renovar sozinho…";
+      render(ler());
+      const renovou = await AtomicMetaAds.tentarRenovarToken({ puxarAutomatico: false });
+      if (!renovou && estadoTokenMeta().vencido) {
+        const cfgV = lerCfg();
+        cfgV.fbUltimoErro = "o token venceu";
+        cfgV.fbAviso = "⚠️ O token do Meta venceu e não deu pra renovar sozinho. Toca em Reconectar no Meta Ads, aprova lá e volta: sua conta escolhida continua a mesma e campanhas, conjuntos e anúncios são puxados de novo sozinhos. Mantive a última lista boa salva, nada foi apagado.";
+        salvarCfg(cfgV); msgCamp = cfgV.fbAviso; render(ler());
+        return;
+      }
+    }
     const cfg = lerCfg();
     const conta = String(cfg.fbConta || "").trim().replace(/^act_/i, "").replace(/\D/g, "");
     const token = String(cfg.fbToken || "").trim();
@@ -297,6 +345,7 @@
       msgCamp = token
         ? "Meta Ads conectado — falta escolher a conta: Ajustes → Meta Ads, toca numa conta da lista."
         : "Toca em Conectar no Meta Ads aqui em cima, permite lá no Meta e escolhe sua conta na volta.";
+      const cfgS = lerCfg(); cfgS.fbAviso = msgCamp; salvarCfg(cfgS);
       render(ler());
       if (mostrarMsg) { window.abrirSecaoAjustes ? abrirSecaoAjustes("config-meta") : irPara("ajustes"); }
       return;
@@ -311,7 +360,7 @@
         fbListar("act_" + conta, token, "/campaigns?fields=name,effective_status,status,daily_budget,lifetime_budget&limit=200"),
         nivel("conjuntos", fbListar("act_" + conta, token, "/adsets?fields=name,effective_status,status,campaign_id,daily_budget,lifetime_budget&limit=200")),
         nivel("anuncios", fbListar("act_" + conta, token, "/ads?fields=name,effective_status,status,campaign_id,adset_id&limit=200")),
-        fbListar("act_" + conta, token, "/insights?level=campaign&fields=campaign_id,campaign_name,spend,clicks,inline_link_clicks,impressions&limit=200&" + periodoFb()),
+        nivel("insightsCampanhas", fbListar("act_" + conta, token, "/insights?level=campaign&fields=campaign_id,campaign_name,spend,clicks,inline_link_clicks,impressions&limit=200&" + periodoFb())),
         nivel("insightsConjuntos", fbListar("act_" + conta, token, "/insights?level=adset&fields=adset_id,spend,clicks,inline_link_clicks,impressions&limit=200&" + periodoFb())),
         nivel("insightsAnuncios", fbListar("act_" + conta, token, "/insights?level=ad&fields=ad_id,spend,clicks,inline_link_clicks,impressions&limit=200&" + periodoFb()))
       ]);
@@ -330,22 +379,38 @@
           gasto: Number(i.spend || 0), cliques: Number(i.inline_link_clicks ?? i.clicks ?? 0), impressoes: Number(i.impressions || 0) });
 
       const cfg2 = lerCfg();
-      cfg2.fbCampanhas = lista;
+      // NUNCA apagar a última lista boa: nível que voltou vazio ou com erro
+      // mantém o que já estava salvo neste celular, com aviso na tela.
+      const antigas = { campanhas: cfg2.fbCampanhas || [], conjuntos: cfg2.fbConjuntos || [], anuncios: cfg2.fbAnuncios || [] };
+      const preservados = [];
+      if (!lista.length && antigas.campanhas.length) preservados.push("campanhas");
+      cfg2.fbCampanhas = lista.length ? lista : antigas.campanhas;
       const insConj = new Map(insightsConj.map((i) => [String(i.adset_id), i]));
       const insAnun = new Map(insightsAnun.map((i) => [String(i.ad_id), i]));
-      const nomeCamp = new Map(lista.map((c) => [c.id, c.nome]));
+      const nomeCamp = new Map(cfg2.fbCampanhas.map((c) => [c.id, c.nome]));
       const nomeConj = new Map(conjuntosFb.map((c) => [String(c.id), c.name || ("Conjunto " + c.id)]));
-      cfg2.fbConjuntos = conjuntosFb.map((c) => { const i = insConj.get(String(c.id)) || {}; return { id: String(c.id), nome: c.name || ("Conjunto " + c.id), status: c.status || c.effective_status || "", campanhaId: String(c.campaign_id || ""), campanhaNome: nomeCamp.get(String(c.campaign_id)) || "", orcamentoDiario: Number(c.daily_budget || 0), orcamentoVitalicio: Number(c.lifetime_budget || 0), gasto: Number(i.spend || 0), cliques: Number(i.inline_link_clicks ?? i.clicks ?? 0), impressoes: Number(i.impressions || 0) }; });
-      cfg2.fbAnuncios = anunciosFb.map((c) => { const i = insAnun.get(String(c.id)) || {}; return { id: String(c.id), nome: c.name || ("Anúncio " + c.id), status: c.status || c.effective_status || "", campanhaId: String(c.campaign_id || ""), conjuntoId: String(c.adset_id || ""), campanhaNome: nomeCamp.get(String(c.campaign_id)) || "", conjuntoNome: nomeConj.get(String(c.adset_id)) || "", gasto: Number(i.spend || 0), cliques: Number(i.inline_link_clicks ?? i.clicks ?? 0), impressoes: Number(i.impressions || 0) }; });
+      if (!conjuntosFb.length && antigas.conjuntos.length) preservados.push("conjuntos");
+      cfg2.fbConjuntos = conjuntosFb.length ? conjuntosFb.map((c) => { const i = insConj.get(String(c.id)) || {}; return { id: String(c.id), nome: c.name || ("Conjunto " + c.id), status: c.status || c.effective_status || "", campanhaId: String(c.campaign_id || ""), campanhaNome: nomeCamp.get(String(c.campaign_id)) || "", orcamentoDiario: Number(c.daily_budget || 0), orcamentoVitalicio: Number(c.lifetime_budget || 0), gasto: Number(i.spend || 0), cliques: Number(i.inline_link_clicks ?? i.clicks ?? 0), impressoes: Number(i.impressions || 0) }; }) : antigas.conjuntos;
+      if (!anunciosFb.length && antigas.anuncios.length) preservados.push("anúncios");
+      cfg2.fbAnuncios = anunciosFb.length ? anunciosFb.map((c) => { const i = insAnun.get(String(c.id)) || {}; return { id: String(c.id), nome: c.name || ("Anúncio " + c.id), status: c.status || c.effective_status || "", campanhaId: String(c.campaign_id || ""), conjuntoId: String(c.adset_id || ""), campanhaNome: nomeCamp.get(String(c.campaign_id)) || "", conjuntoNome: nomeConj.get(String(c.adset_id)) || "", gasto: Number(i.spend || 0), cliques: Number(i.inline_link_clicks ?? i.clicks ?? 0), impressoes: Number(i.impressions || 0) }; }) : antigas.anuncios;
       cfg2.fbErrosNivel = errosNivel;
-      cfg2.fbAtualizado = new Date().toISOString();
-      cfg2.fbPeriodo = rotuloPeriodo();
+      const veioAlgo = lista.length || conjuntosFb.length || anunciosFb.length;
+      cfg2.fbUltimaTentativa = new Date().toISOString();
+      if (veioAlgo) {
+        cfg2.fbAtualizado = cfg2.fbUltimaTentativa;
+        cfg2.fbPeriodo = rotuloPeriodo();
+        cfg2.fbContaListas = conta;
+        cfg2.fbUltimoErro = "";
+      }
+      cfg2.fbAviso = preservados.length
+        ? "⚠️ O Meta voltou sem " + preservados.join(", ") + " nessa puxada — mantive a última lista boa salva neste celular, nada foi apagado. Confere se a conta escolhida em Ajustes → Meta Ads é a certa e toca em Puxar de novo."
+        : (Object.keys(errosNivel).length ? "⚠️ Não deu pra puxar " + Object.keys(errosNivel).join(", ") + ": " + Object.values(errosNivel)[0] + " Mantive o que já estava salvo. Reconecta no Meta Ads uma vez e permite de novo." : "");
       salvarCfg(cfg2);
 
       // Gasto do Facebook entra como gasto da campanha (substitui o total antigo,
       // pra não contar duas vezes). Vendas salvas não são tocadas.
       const d = ler();
-      d.gastos = (d.gastos || []).filter((g) => g.origem !== "meta" && g.origem !== "meta-campanha");
+      if (lista.length) d.gastos = (d.gastos || []).filter((g) => g.origem !== "meta" && g.origem !== "meta-campanha");
       const agora = new Date().toISOString();
       for (const c of lista) if (c.gasto > 0 || c.cliques > 0 || c.impressoes > 0)
         d.gastos.push({ campanha: c.nome, conteudo: "", valor: c.gasto, cliques: c.cliques,
@@ -353,10 +418,25 @@
           origem: "meta-campanha", metaId: c.id, data: agora });
       localStorage.setItem(CHAVE, JSON.stringify(d));
       const comGasto = lista.filter((c) => c.gasto > 0).length;
-      msgCamp = "✅ " + lista.length + " campanha(s), " + cfg2.fbConjuntos.length + " conjunto(s) e " + cfg2.fbAnuncios.length + " anúncio(s) puxados (" + rotuloPeriodo() + "), " + comGasto + " campanha(s) com gasto." +
-        (Object.keys(errosNivel).length ? " ⚠️ Não deu pra puxar " + Object.keys(errosNivel).join(", ") + ": " + Object.values(errosNivel)[0] + " Reconecta no Meta Ads uma vez e permite de novo." : "");
+      msgCamp = cfg2.fbAviso || ("✅ " + lista.length + " campanha(s), " + cfg2.fbConjuntos.length + " conjunto(s) e " + cfg2.fbAnuncios.length + " anúncio(s) puxados (" + rotuloPeriodo() + "), " + comGasto + " campanha(s) com gasto.");
     } catch (err) {
-      msgCamp = "❌ Não deu pra puxar do Facebook: " + err.message;
+      // Erro 190 no meio da puxada: tenta renovar pelo SDK e puxa de novo
+      // uma vez. Sem renovação, mantém a última lista boa e avisa.
+      if (err.tokenVencido && !jaTentouRenovar && window.AtomicMetaAds?.tentarRenovarToken) {
+        puxandoFb = false;
+        msgCamp = "⏰ O token do Meta venceu — tentando renovar sozinho…";
+        render(ler());
+        const renovou = await AtomicMetaAds.tentarRenovarToken({ forcar: true, puxarAutomatico: false });
+        if (renovou) return puxarCampanhasFacebook(mostrarMsg, true);
+      }
+      const cfgE = lerCfg();
+      cfgE.fbUltimoErro = err.message;
+      cfgE.fbUltimaTentativa = new Date().toISOString();
+      cfgE.fbAviso = err.tokenVencido
+        ? "⚠️ O token do Meta venceu e não deu pra renovar sozinho. Toca em Reconectar no Meta Ads, aprova lá e volta: sua conta escolhida continua a mesma e tudo é puxado de novo sozinho. Mantive a última lista boa salva, nada foi apagado."
+        : "❌ Não deu pra puxar do Meta: " + err.message + " Mantive a última lista boa salva neste celular, nada foi apagado.";
+      salvarCfg(cfgE);
+      msgCamp = cfgE.fbAviso;
     } finally {
       puxandoFb = false;
       render(ler());
@@ -437,7 +517,30 @@
 
   function renderCampanhas(listaAnuncios, moeda, aprovadas, gastos) {
     const d = ler(), cfg = lerCfg();
-    const conectado = !!(String(cfg.fbConta || "").trim() && String(cfg.fbToken || "").trim());
+    const temToken = !!String(cfg.fbToken || "").trim();
+    const contaAtual = String(cfg.fbConta || "").trim().replace(/^act_/i, "").replace(/\D/g, "");
+    const conectado = !!(contaAtual && temToken);
+    const contaDivergente = !!(cfg.fbContaListas && contaAtual && String(cfg.fbContaListas) !== contaAtual && (cfg.fbCampanhas || []).length);
+    const estadoToken = estadoTokenMeta();
+    const quandoVence = estadoToken.expiraEm ? new Date(estadoToken.expiraEm).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
+    const faltam = window.AtomicMetaAds?.tempoRestante ? AtomicMetaAds.tempoRestante(estadoToken.restanteMs) : "";
+    const bannerToken = estadoToken.vencido
+      ? `<div class="alerta-token token-vencido"><strong>⚠️ A permissão do Meta venceu</strong>
+          <p>Não deu pra renovar sozinho. Toca no botão, aprova lá no Meta e volta: <strong>sua conta escolhida continua a mesma</strong> e campanhas, conjuntos e anúncios são puxados de novo sozinhos. A lista salva aqui não foi apagada.</p>
+          <button type="button" class="btn-meta-ads btn-reconectar-meta" data-reconectar-meta>📘 Reconectar no Meta Ads</button></div>`
+      : estadoToken.pertoDeVencer
+        ? `<div class="alerta-token token-perto"><strong>⏰ A permissão do Meta vence em ${esc(faltam)} (${esc(quandoVence)})</strong>
+            <p>O Atomic tenta renovar sozinho. Pra garantir, reconecta antes de vencer — a conta escolhida continua a mesma.</p>
+            <button type="button" class="btn-meta-ads btn-reconectar-meta" data-reconectar-meta>📘 Reconectar no Meta Ads</button></div>`
+        : "";
+    const motivoVazio = estadoToken.vencido ? "o <strong>token do Meta venceu</strong>: toca em <strong>Reconectar no Meta Ads</strong>, aprova lá e volta que eu puxo tudo de novo sozinho."
+      : !temToken ? "sem conexão: falta <strong>conectar no Meta Ads</strong> e permitir lá no Meta."
+      : !contaAtual ? "conectado, mas <strong>sem conta escolhida</strong>: Ajustes → Meta Ads, toca numa conta da lista."
+      : cfg.fbUltimoErro ? "o Meta deu erro na última puxada: <strong>" + esc(cfg.fbUltimoErro) + "</strong>"
+      : (cfg.fbErrosNivel && Object.keys(cfg.fbErrosNivel).length) ? "o Meta não liberou essa lista: <strong>" + esc(Object.values(cfg.fbErrosNivel)[0]) + "</strong> Reconecta uma vez e permite de novo."
+      : !cfg.fbAtualizado ? "conta escolhida, mas <strong>ainda não puxou</strong>."
+      : (selCampanha || selConjunto) ? "nada dentro dessa seleção."
+      : "puxado do Meta e veio <strong>vazio nessa conta</strong> — confere se a conta escolhida em Ajustes → Meta Ads é a que tem as campanhas.";
     const rotuloFb = conectado ? "📘 Puxar campanhas do Meta Ads"
       : String(cfg.fbToken || "").trim() ? "📘 Escolher conta do Meta Ads" : "";
     const lista = agregarCampanhas(aprovadas || [], gastos || []);
@@ -475,13 +578,16 @@
         </div>
       </div>`;
     $("#painel-campanhas").innerHTML = `
+      ${bannerToken}
       <div class="camp-acoes">
-        <button type="button" id="btn-conectar-meta-ads" class="btn-meta-ads" style="margin:0">📘 Conectar no Meta Ads</button>
+        <button type="button" id="btn-conectar-meta-ads" class="btn-meta-ads" style="margin:0">📘 ${estadoToken.vencido || estadoToken.pertoDeVencer ? "Reconectar" : "Conectar"} no Meta Ads</button>
         ${rotuloFb ? `<button type="button" id="btn-puxar-fb" class="secundario" style="margin:0">${rotuloFb}</button>` : ""}
       </div>
       <p class="nota" style="margin-top:10px">Toca, abre o <strong>Meta</strong>, você <strong>permite</strong> lá e volta pro Atomic pra escolher a conta. <strong>Já conectou antes?</strong> Reconecta uma vez pra liberar <strong>ativar/desativar</strong> pelo interruptor.</p>
       ${cfg.fbAtualizado ? `<p class="nota" style="margin-top:10px">Facebook atualizado em ${new Date(cfg.fbAtualizado).toLocaleString("pt-BR")} · gasto de ${esc(cfg.fbPeriodo || "")}. Trocou o período nos filtros? Puxa de novo.</p>` : ""}
-      ${msgCamp ? `<p class="nota" style="margin-top:10px" role="status">${esc(msgCamp)}</p>` : ""}
+      ${estadoToken.expiraEm && !estadoToken.vencido && !estadoToken.pertoDeVencer ? `<p class="nota" style="margin-top:10px">✔ Permissão do Meta válida até ${esc(quandoVence)} (faltam ${esc(faltam)}).</p>` : ""}
+      ${msgCamp || cfg.fbAviso ? `<p class="nota" style="margin-top:10px" role="status">${esc(msgCamp || cfg.fbAviso)}</p>` : ""}
+      ${contaDivergente ? `<p class="nota" style="margin-top:10px">⚠️ A lista abaixo é da conta anterior — a conta escolhida agora ainda não trouxe campanhas. <button type="button" class="link-botao" data-escolher-conta>Escolher conta</button></p>` : ""}
       <div class="abas-camp" style="margin-top:14px">
         <button type="button" class="chip ${abaCamp === "campanhas" ? "ativo" : ""}" data-aba="campanhas">Campanhas<b>${abaCamp === "campanhas" ? lista.length : totalCampanhas}</b></button>
         <button type="button" class="chip ${abaCamp === "conjuntos" ? "ativo" : ""}" data-aba="conjuntos">Conjuntos<b>${(cfg.fbConjuntos || []).length}</b></button>
@@ -500,15 +606,12 @@
         <div class="vazio vazio-camp">
           <span class="vazio-icone">📣</span>
           <strong>Nenhum ${abaCamp === "conjuntos" ? "conjunto" : abaCamp === "anuncios" ? "anúncio" : "item"} aqui</strong>
-          <p>${(buscaCamp || soAtivos) && lista.length ? "Nada com esse filtro. Limpa a busca ou desmarca <strong>Apenas ativas</strong>."
-            : !conectado ? "Falta <strong>conectar no Meta Ads</strong> e escolher a conta."
-            : (cfg.fbErrosNivel && Object.keys(cfg.fbErrosNivel).length) ? "O Meta não liberou essa lista: " + esc(Object.values(cfg.fbErrosNivel)[0]) + " <strong>Reconecta uma vez</strong> e permite de novo."
-            : !cfg.fbAtualizado ? "Conta escolhida, mas ainda não puxou: toca em <strong>Puxar campanhas do Meta Ads</strong>."
-            : (selCampanha || selConjunto) ? "Nada dentro dessa seleção. Toca em <strong>Ver todos</strong> ou puxa do Meta de novo."
-            : "Puxado do Meta e veio vazio nessa conta/período. Confere a conta escolhida em Ajustes → Meta Ads."}</p>
+          <p>${(buscaCamp || soAtivos) && lista.length ? "Nada com esse filtro. Limpa a busca ou desmarca <strong>Apenas ativas</strong>." : "Motivo: " + motivoVazio}</p>
           ${(buscaCamp || soAtivos) && lista.length ? `<button type="button" class="btn-meta-ads" data-limpar-filtro-camp>Limpar busca e filtro</button>`
-            : conectado ? `<button type="button" class="btn-meta-ads" data-puxar-vazio>📘 Puxar do Meta Ads</button>`
-            : `<button type="button" class="btn-meta-ads" data-conectar-vazio>📘 Conectar no Meta Ads</button>`}
+            : estadoToken.vencido ? `<button type="button" class="btn-meta-ads btn-reconectar-meta" data-reconectar-meta>📘 Reconectar no Meta Ads</button>`
+            : !temToken ? `<button type="button" class="btn-meta-ads" data-conectar-vazio>📘 Conectar no Meta Ads</button>`
+            : !contaAtual ? `<button type="button" class="btn-meta-ads" data-escolher-conta>📘 Escolher conta</button>`
+            : `<button type="button" class="btn-meta-ads" data-puxar-vazio>📘 Puxar do Meta Ads</button>`}
         </div>`}
       </div>
       <p class="nota">Venda liga na campanha pelo <strong>utm_campaign</strong> (nome ou ID da campanha do Facebook). O <strong>interruptor</strong> ativa/pausa <strong>no Meta de verdade</strong>. Se o Meta recusar por permissão, toca em <strong>Conectar no Meta Ads</strong> uma vez e permite de novo pra liberar ativar/desativar.</p>`;
@@ -518,6 +621,8 @@
     document.querySelectorAll("[data-trilha]").forEach((b) => b.onclick = () => { const t = b.dataset.trilha; if (t === "limpar" || t === "campanhas") { selCampanha = null; selConjunto = null; abaCamp = t === "campanhas" ? "campanhas" : abaCamp; } if (t === "conjuntos") { selConjunto = null; abaCamp = "conjuntos"; } render(ler()); });
     document.querySelectorAll("[data-puxar-vazio]").forEach((b) => b.onclick = () => puxarCampanhasFacebook(true));
     document.querySelectorAll("[data-conectar-vazio]").forEach((b) => b.onclick = () => $("#btn-conectar-meta-ads")?.click());
+    document.querySelectorAll("[data-reconectar-meta]").forEach((b) => b.onclick = () => $("#btn-conectar-meta-ads")?.click());
+    document.querySelectorAll("[data-escolher-conta]").forEach((b) => b.onclick = () => window.abrirSecaoAjustes ? abrirSecaoAjustes("config-meta") : irPara("ajustes"));
     document.querySelectorAll("[data-limpar-filtro-camp]").forEach((b) => b.onclick = () => { buscaCamp = ""; soAtivos = false; render(ler()); });
     document.querySelectorAll("[data-orcamento]").forEach((b) => b.onclick = async () => {
       const diario = Number(b.dataset.diario || 0), vitalicio = Number(b.dataset.vitalicio || 0);
@@ -529,16 +634,10 @@
       const novo = Number(limpo.includes(",") ? limpo.replace(/\./g, "").replace(",", ".") : limpo);
       if (!isFinite(novo) || novo <= 0) { msgCamp = "❌ Valor inválido. Digita tipo 30 ou 30,50."; render(ler()); return; }
       if (!confirm("Mudar orçamento de \"" + b.dataset.nome + "\" pra R$ " + novo.toFixed(2).replace(".", ",") + (diario > 0 ? "/dia" : " no total") + " no Meta?")) return;
-      const token = String(lerCfg().fbToken || "").trim();
-      if (!token) { msgCamp = "❌ Conecta no Meta Ads primeiro."; render(ler()); return; }
+      if (!String(lerCfg().fbToken || "").trim()) { msgCamp = "❌ Conecta no Meta Ads primeiro."; render(ler()); return; }
       b.disabled = true;
       try {
-        const r = await fetch("https://graph.facebook.com/v21.0/" + encodeURIComponent(b.dataset.orcamento), {
-          method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
-          body: new URLSearchParams({ [campo]: String(Math.round(novo * 100)), access_token: token }) });
-        const j = await r.json().catch(() => ({}));
-        if (!r.ok || j.error) { const m = (j.error && j.error.message) || ("erro " + r.status);
-          throw new Error(/permission|ads_management|(#200)|(#10)/i.test(m) ? "o Meta recusou por permissão. Reconecta no Meta Ads uma vez e permite de novo pra liberar orçamento. (" + m + ")" : "o Meta recusou: " + m); }
+        await postMeta(b.dataset.orcamento, { [campo]: String(Math.round(novo * 100)) });
         const cfg2 = lerCfg();
         for (const chave of ["fbCampanhas", "fbConjuntos", "fbAnuncios"])
           for (const item of (cfg2[chave] || [])) if (String(item.id) === b.dataset.orcamento)
@@ -553,9 +652,9 @@
     $("#btn-conectar-meta-ads").onclick = () => {
       // Sempre abre direto a permissão oficial do Meta. Nunca rola para Ajustes
       // nem pede ID: se o fluxo principal ainda não carregou, usa o ID padrão.
-      if (window.AtomicMetaAds?.conectar) { AtomicMetaAds.conectar(); return; }
+      if (window.AtomicMetaAds?.conectar) { AtomicMetaAds.conectar({ retorno: "campanhas" }); return; }
       const state = (crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2));
-      try { sessionStorage.setItem("atomic-fb-oauth-state", state); } catch {}
+      try { sessionStorage.setItem("atomic-fb-oauth-state", state); sessionStorage.setItem("atomic-fb-oauth-retorno", "campanhas"); } catch {}
       location.assign("https://www.facebook.com/v21.0/dialog/oauth?" + new URLSearchParams({
         client_id: "1226951763018543",
         redirect_uri: location.origin + location.pathname,
@@ -580,24 +679,10 @@
       const novo = ativo ? "PAUSED" : "ACTIVE";
       const verbo = ativo ? "Pausar" : "Ativar";
       if (!confirm(verbo + " " + (b.dataset.metaTipo || "campanha") + " \"" + b.dataset.metaNome + "\" no Meta?")) return;
-      const cfgT = lerCfg();
-      const token = String(cfgT.fbToken || "").trim();
-      if (!token) { msgCamp = "❌ Conecta no Meta Ads primeiro pra ativar/desativar."; render(ler()); return; }
+      if (!String(lerCfg().fbToken || "").trim()) { msgCamp = "❌ Conecta no Meta Ads primeiro pra ativar/desativar."; render(ler()); return; }
       b.disabled = true; b.setAttribute("aria-busy", "true");
       try {
-        const r = await fetch("https://graph.facebook.com/v21.0/" + encodeURIComponent(b.dataset.metaToggle), {
-          method: "POST",
-          headers: { "Content-Type": "application/x-www-form-urlencoded" },
-          body: new URLSearchParams({ status: novo, access_token: token })
-        });
-        const j = await r.json().catch(() => ({}));
-        if (!r.ok || j.error) {
-          const m = (j.error && j.error.message) || ("erro " + r.status);
-          throw new Error(/permission|ads_management|(#200)|(#10)/i.test(m)
-            ? "o Meta recusou por permissão. Toca em Conectar no Meta Ads uma vez e permite de novo pra liberar ativar/desativar. (" + m + ")"
-            : /expired|session/i.test(m) ? "a permissão venceu. Toca em Conectar no Meta Ads e aprova de novo."
-            : "o Meta recusou: " + m);
-        }
+        await postMeta(b.dataset.metaToggle, { status: novo });
         const cfg2 = lerCfg();
         for (const chave of ["fbCampanhas", "fbConjuntos", "fbAnuncios"])
           for (const item of (cfg2[chave] || [])) if (String(item.id) === b.dataset.metaToggle) item.status = novo;
@@ -770,10 +855,17 @@
   }));
 
   window.AtomicPainel = { render, puxarCampanhasFacebook };
+  let ultimaAberturaCamp = 0;
   document.querySelector('nav button[data-tela="anuncios"]')?.addEventListener("click", () => {
+    // Filtros sempre começam limpos: nada de busca/"apenas ativas"/seleção
+    // escondendo campanha, conjunto ou anúncio ao abrir a aba.
+    abaCamp = "campanhas"; buscaCamp = ""; soAtivos = false; selCampanha = null; selConjunto = null;
+    render(ler());
     const cfg = lerCfg();
-    const velho = !cfg.fbAtualizado || (Date.now() - new Date(cfg.fbAtualizado)) > 30 * 60 * 1000;
-    if (cfg.fbConta && cfg.fbToken && velho) puxarCampanhasFacebook(false);
+    if (cfg.fbConta && cfg.fbToken && Date.now() - ultimaAberturaCamp > 60 * 1000) {
+      ultimaAberturaCamp = Date.now();
+      puxarCampanhasFacebook(false);
+    }
   });
   render(ler());
 })();

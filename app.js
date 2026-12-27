@@ -351,14 +351,25 @@ function carregarConfig() {
 }
 const fbEsc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const FB_STATUS = { 1: "Ativa", 2: "Desativada", 3: "Pagamento pendente", 7: "Em análise", 8: "Aguardando pagamento", 9: "Período de tolerância", 100: "Fechando", 101: "Fechada" };
+function fbErroTokenVencido(j, m) {
+  const codigo = Number(j?.error?.code || 0);
+  return codigo === 190 || /error validating access token|session has expired|token.*(expired|invalid)|expired.*token/i.test(String(m || ""));
+}
 async function fbFetch(url) {
   const r = await fetch(url);
   const j = await r.json().catch(() => ({}));
   if (!r.ok || j.error) {
     const m = (j.error && j.error.message) || ("erro " + r.status);
-    if (/expired|session/i.test(m)) throw new Error("a permissão venceu. Toca em Conectar no Meta Ads e aprova de novo.");
-    if (/permission|ads_read|ads_management/i.test(m)) throw new Error("o token não tem permissão de anúncios. Reconecta no Meta Ads uma vez pra liberar ler e ativar/desativar.");
-    throw new Error(m);
+    let erro;
+    if (fbErroTokenVencido(j, m)) {
+      marcarFbTokenVencido();
+      erro = new Error("o token venceu. Toca em Reconectar no Meta Ads e aprova de novo — sua conta escolhida e suas listas salvas ficam guardadas.");
+      erro.tokenVencido = true;
+    } else if (/permission|ads_read|ads_management/i.test(m)) {
+      erro = new Error("o token não tem permissão de anúncios. Reconecta no Meta Ads uma vez pra liberar ler e ativar/desativar.");
+    } else erro = new Error(m);
+    erro.codigoMeta = Number(j?.error?.code || 0);
+    throw erro;
   }
   return j;
 }
@@ -379,7 +390,136 @@ async function fbListarTudo(caminho) {
   }
   return itens;
 }
+// ---------- validade e renovação do token do Meta ----------
+// Token curto do Facebook vence rápido. Guardamos quando vence, avisamos
+// antes e tentamos renovar sozinho pelo SDK (sessão do Facebook já aberta
+// neste celular). Sem segredo do app em lugar nenhum: só o ID público.
+const FB_ESCOPO = "ads_read,ads_management,pages_show_list";
+function fbTokenEstado(c) {
+  c = c || lerConfig();
+  const expiraEm = Number(c.fbTokenExpiraEm || 0);
+  const restanteMs = expiraEm ? expiraEm - Date.now() : null;
+  const duracaoMs = Number(c.fbTokenDuracaoSeg || 0) * 1000;
+  // Avisa antes: até 24h antes num token longo; num token curto, nos
+  // últimos ~20% da vida dele (mínimo 10 min), sem alarmar ao conectar.
+  const limiteAvisoMs = duracaoMs
+    ? Math.min(24 * 3600e3, Math.max(10 * 60e3, duracaoMs * 0.2))
+    : 60 * 60e3;
+  const vencido = !!c.fbToken && (!!c.fbTokenVencido || (restanteMs !== null && restanteMs <= 0));
+  return { temToken: !!c.fbToken, expiraEm, restanteMs, vencido,
+    pertoDeVencer: !vencido && restanteMs !== null && restanteMs <= limiteAvisoMs,
+    origem: c.fbTokenOrigem || "" };
+}
+function fbTempoRestante(ms) {
+  if (ms == null) return "";
+  const min = Math.max(0, Math.round(ms / 60000));
+  if (min < 60) return min <= 1 ? "menos de 1 minuto" : min + " minutos";
+  const h = Math.floor(min / 60), m = min % 60;
+  if (h < 48) return h + "h" + (m ? " " + m + "min" : "");
+  return Math.round(h / 24) + " dias";
+}
+function renderFbTokenStatus() {
+  const caixa = $("#fb-token-status"); if (!caixa) return;
+  const c = lerConfig(), e = fbTokenEstado(c);
+  const btn = $("#btn-fb-oauth");
+  if (btn) btn.textContent = e.vencido || e.pertoDeVencer ? "📘 Reconectar no Meta Ads" : "📘 Conectar no Meta Ads";
+  caixa.className = "nota fb-token-status" + (e.vencido ? " token-vencido" : e.pertoDeVencer ? " token-perto" : "");
+  if (!e.temToken) { caixa.textContent = ""; caixa.hidden = true; return; }
+  caixa.hidden = false;
+  const quando = e.expiraEm ? new Date(e.expiraEm).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
+  caixa.textContent = e.vencido
+    ? "⚠️ A permissão do Meta venceu. Toca em Reconectar no Meta Ads, aprova lá e volta: a conta escolhida continua a mesma e campanhas, conjuntos e anúncios são puxados de novo sozinhos. Nada do que já estava salvo foi apagado."
+    : e.pertoDeVencer
+      ? "⏰ A permissão do Meta vence em " + fbTempoRestante(e.restanteMs) + " (" + quando + "). O Atomic tenta renovar sozinho; se não der, toca em Reconectar no Meta Ads antes de vencer."
+      : e.expiraEm
+        ? "✔ Permissão do Meta válida até " + quando + " (faltam " + fbTempoRestante(e.restanteMs) + ")."
+        : "✔ Token do Meta salvo neste celular. O Meta não informou a validade dele; se vencer, o Atomic avisa aqui e mostra o botão Reconectar.";
+}
+function marcarFbTokenVencido() {
+  const c = lerConfig();
+  if (!c.fbTokenVencido) { c.fbTokenVencido = true; salvarConfig(c); }
+  renderFbTokenStatus();
+}
+let fbSdkPromise = null, fbRenovandoPromise = null;
+function carregarFbSdk() {
+  if (window.FB?.getLoginStatus) return Promise.resolve(window.FB);
+  if (fbSdkPromise) return fbSdkPromise;
+  fbSdkPromise = new Promise((resolve, reject) => {
+    const limite = setTimeout(() => reject(new Error("SDK do Facebook demorou demais")), 12000);
+    const pronto = () => {
+      clearTimeout(limite);
+      try {
+        window.FB.init({ appId: fbAppIdAtual(), cookie: true, xfbml: false, version: "v21.0" });
+        resolve(window.FB);
+      } catch (err) { reject(err); }
+    };
+    const antigo = document.getElementById("facebook-jssdk");
+    if (antigo) { antigo.addEventListener("load", pronto, { once: true }); return; }
+    const script = document.createElement("script");
+    script.id = "facebook-jssdk"; script.async = true; script.defer = true;
+    script.crossOrigin = "anonymous";
+    script.src = "https://connect.facebook.net/pt_BR/sdk.js";
+    script.onload = pronto;
+    script.onerror = () => { clearTimeout(limite); fbSdkPromise = null; reject(new Error("não carregou o SDK do Facebook")); };
+    document.head.appendChild(script);
+  });
+  return fbSdkPromise;
+}
+function fbSdkLoginStatus(FB) {
+  return new Promise((resolve) => {
+    let feito = false;
+    const limite = setTimeout(() => { if (!feito) { feito = true; resolve(null); } }, 10000);
+    try {
+      // true = pergunta de novo pro Facebook, sem depender de cache do SDK.
+      FB.getLoginStatus((resposta) => {
+        if (feito) return; feito = true; clearTimeout(limite); resolve(resposta || null);
+      }, true);
+    } catch { clearTimeout(limite); resolve(null); }
+  });
+}
+// Tenta renovar sem o Pablo tocar em nada. Só funciona se a sessão do
+// Facebook neste celular ainda estiver aberta e autorizada; senão devolve
+// false e a tela mostra o botão grande Reconectar (OAuth direto).
+async function tentarRenovarTokenFacebook(opcoes) {
+  opcoes = opcoes || {};
+  if (fbRenovandoPromise) return fbRenovandoPromise;
+  const c0 = lerConfig(), e0 = fbTokenEstado(c0);
+  if (!e0.temToken) return false;
+  if (!e0.vencido && !e0.pertoDeVencer && !opcoes.forcar) return false;
+  if (!opcoes.forcar && Date.now() - Number(c0.fbUltimaTentativaRenovacao || 0) < 2 * 60e3) return false;
+  fbRenovandoPromise = (async () => {
+    const c = lerConfig();
+    c.fbUltimaTentativaRenovacao = Date.now(); salvarConfig(c);
+    try {
+      const FB = await carregarFbSdk();
+      const resposta = await fbSdkLoginStatus(FB);
+      const auth = resposta?.status === "connected" ? resposta.authResponse : null;
+      const tokenNovo = String(auth?.accessToken || "").trim();
+      if (!tokenNovo) { if (e0.vencido) marcarFbTokenVencido(); return false; }
+      const duracaoSeg = Number(auth.expiresIn || 0);
+      const expiraEm = duracaoSeg > 0 ? Date.now() + duracaoSeg * 1000 : 0;
+      // Mesmo token e mesma validade não é renovação: não finge que resolveu.
+      if (tokenNovo === c0.fbToken && (!expiraEm || expiraEm <= Number(c0.fbTokenExpiraEm || 0) + 60e3)) {
+        if (e0.vencido) marcarFbTokenVencido();
+        return false;
+      }
+      const ok = await conectarFacebook(tokenNovo, { origem: "sdk", expiraEm, duracaoSeg,
+        retorno: opcoes.retorno || "", puxarAutomatico: opcoes.puxarAutomatico });
+      if (ok) $("#msg-facebook").textContent = "✅ Permissão do Meta renovada sozinha, sem você precisar tocar em nada.";
+      return ok;
+    } catch { if (e0.vencido) marcarFbTokenVencido(); return false; }
+    finally { fbRenovandoPromise = null; renderFbTokenStatus(); }
+  })();
+  return fbRenovandoPromise;
+}
+async function verificarValidadeTokenMeta() {
+  const e = fbTokenEstado();
+  if (e.vencido && !lerConfig().fbTokenVencido) marcarFbTokenVencido();
+  renderFbTokenStatus();
+  if (e.vencido || e.pertoDeVencer) await tentarRenovarTokenFacebook({});
+}
 function renderFbPerfis() {
+  renderFbTokenStatus();
   const caixa = $("#fb-perfis"); if (!caixa) return;
   const c = lerConfig();
   const contas = Array.isArray(c.fbContas) ? c.fbContas : [];
@@ -427,7 +567,8 @@ function renderFbPerfis() {
     const conta = (cfg.fbContas || []).find((a) => fbContaNormalizada(a.id || a.account_id) === r.value);
     cfg.fbConta = r.value;
     cfg.fbContaNome = conta ? conta.nome : "";
-    cfg.fbCampanhas = []; cfg.fbConjuntos = []; cfg.fbAnuncios = []; cfg.fbAtualizado = 0;
+    // Não apaga a lista salva: ela só é substituída quando a puxada da conta
+    // nova voltar com campanhas. Se voltar vazia/erro, a última boa fica.
     salvarConfig(cfg);
     $("#fb-conta").value = cfg.fbConta;
     renderFbPerfis();
@@ -442,12 +583,25 @@ function renderFbPerfis() {
     $("#msg-facebook").textContent = "Página marcada: " + (cfg.fbPaginaNome || r.value) + " ✔";
   }));
 }
-async function conectarFacebook(tokenInformado) {
+async function aguardarPainelEPuxar() {
+  for (let i = 0; i < 50 && !window.AtomicPainel?.puxarCampanhasFacebook; i++)
+    await new Promise((r) => setTimeout(r, 100));
+  if (window.AtomicPainel?.puxarCampanhasFacebook) await AtomicPainel.puxarCampanhasFacebook(false);
+}
+async function conectarFacebook(tokenInformado, opcoes) {
+  opcoes = opcoes || {};
   const msg = $("#msg-facebook"), btn = $("#btn-fb-conectar"), btnOauth = $("#btn-fb-oauth");
   const token = String(tokenInformado || $("#fb-token").value).trim();
-  if (!token) { msg.textContent = "Cola o token primeiro — o passo a passo tá logo abaixo."; $("#fb-token").focus(); return; }
+  if (!token) { msg.textContent = "Cola o token primeiro — o passo a passo tá logo abaixo."; $("#fb-token").focus(); return false; }
   $("#fb-token").value = token;
-  const c = lerConfig(); c.fbToken = token; salvarConfig(c);
+  const c = lerConfig();
+  const tokenTrocou = c.fbToken !== token;
+  c.fbToken = token;
+  c.fbTokenOrigem = opcoes.origem || (tokenInformado ? c.fbTokenOrigem || "oauth" : "manual");
+  if (opcoes.expiraEm) { c.fbTokenExpiraEm = opcoes.expiraEm; c.fbTokenDuracaoSeg = Number(opcoes.duracaoSeg || 0); }
+  else if (tokenTrocou && c.fbTokenOrigem === "manual") { c.fbTokenExpiraEm = 0; c.fbTokenDuracaoSeg = 0; }
+  c.fbTokenVencido = false;
+  salvarConfig(c); renderFbTokenStatus();
   btn.disabled = true; if (btnOauth) btnOauth.disabled = true; msg.textContent = "Conectando e buscando suas contas…";
   try {
     const [perfil, contas] = await Promise.all([
@@ -463,8 +617,14 @@ async function conectarFacebook(tokenInformado) {
       nome: a.name || "", status: a.account_status, moeda: a.currency || "", fuso: a.timezone_name || "" }));
     cfg.fbPaginas = paginas.map((pg) => ({ id: String(pg.id), nome: pg.name || "", categoria: pg.category || "", foto: pg.picture?.data?.url || "" }));
     cfg.fbConectadoEm = Date.now();
+    cfg.fbTokenVencido = false;
+    if (opcoes.expiraEm) { cfg.fbTokenExpiraEm = opcoes.expiraEm; cfg.fbTokenDuracaoSeg = Number(opcoes.duracaoSeg || 0); }
+    cfg.fbTokenOrigem = opcoes.origem || cfg.fbTokenOrigem || "";
     // Mantém a escolha anterior se ela ainda existir; senão deixa pra ele tocar e escolher.
-    if (cfg.fbConta && !cfg.fbContas.some((a) => a.id === fbContaNormalizada(cfg.fbConta))) { cfg.fbConta = ""; cfg.fbContaNome = ""; }
+    // Conta salva fora da lista nova: mantém conta e listas (nada some);
+    // o aviso diz pra escolher uma conta da lista.
+    cfg.fbContaForaLista = !!(cfg.fbConta && cfg.fbContas.length && !cfg.fbContas.some((a) => a.id === fbContaNormalizada(cfg.fbConta)));
+    if (cfg.fbContaForaLista) cfg.fbAviso = "⚠️ A conta que estava escolhida não apareceu nessa conexão — mantive suas campanhas salvas. Toca numa conta da lista em Ajustes → Meta Ads pra puxar dela.";
     salvarConfig(cfg);
     renderFbPerfis();
     msg.textContent = cfg.fbContas.length
@@ -472,11 +632,27 @@ async function conectarFacebook(tokenInformado) {
         " conta(s) de anúncios" + (cfg.fbPaginas.length ? " e " + cfg.fbPaginas.length + " Página(s)" : "") +
         (cfg.fbConta ? ". Conta em uso: " + (cfg.fbContaNome || cfg.fbConta) + "." : ". Agora toca na conta que você quer usar 👇")
       : "✅ Token funcionando, mas nenhuma conta de anúncios apareceu pra este perfil.";
-    $("#fb-perfis")?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+    renderFbTokenStatus();
+    // Reconectou com a conta já escolhida: volta pra Campanhas (se foi de lá
+    // que ele tocou) e puxa campanhas/conjuntos/anúncios sozinho, sem ele
+    // precisar escolher a conta de novo. Sem conta escolhida, fica nos
+    // Ajustes pra ele tocar numa conta da lista.
+    const podePuxar = !!(cfg.fbConta && !cfg.fbContaForaLista);
+    if (podePuxar && opcoes.retorno === "campanhas") irPara("anuncios");
+    if (podePuxar && opcoes.puxarAutomatico !== false) {
+      msg.textContent += " Puxando campanhas, conjuntos e anúncios da conta escolhida…";
+      await aguardarPainelEPuxar();
+    } else if (!podePuxar) {
+      irPara("ajustes");
+      $("#fb-perfis")?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+    }
+    return true;
   } catch (err) {
+    if (err.tokenVencido) marcarFbTokenVencido();
     msg.textContent = "❌ Não conectou: " + err.message;
     renderFbPerfis();
-  } finally { btn.disabled = false; if (btnOauth) btnOauth.disabled = false; }
+    return false;
+  } finally { btn.disabled = false; if (btnOauth) btnOauth.disabled = false; renderFbTokenStatus(); }
 }
 
 // ---------- permissão oficial do Facebook (OAuth, igual à UTMify) ----------
@@ -493,24 +669,31 @@ function fbAppIdAtual() {
   salvarConfig(c);
   return id;
 }
-function iniciarOAuthFacebook() {
+function iniciarOAuthFacebook(opcoes) {
+  opcoes = opcoes || {};
   const msg = $("#msg-facebook");
   const appId = fbAppIdAtual();
   const state = (crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2));
-  try { sessionStorage.setItem("atomic-fb-oauth-state", state); } catch {}
+  const retorno = opcoes.retorno || (document.querySelector(".tela.ativa")?.id === "tela-anuncios" ? "campanhas" : "ajustes");
+  try {
+    sessionStorage.setItem("atomic-fb-oauth-state", state);
+    sessionStorage.setItem("atomic-fb-oauth-retorno", retorno);
+  } catch {}
   const url = "https://www.facebook.com/v21.0/dialog/oauth?" + new URLSearchParams({
     client_id: appId,
     redirect_uri: fbRedirectUri(),
     response_type: "token",
-    scope: "ads_read,ads_management,pages_show_list",
+    scope: FB_ESCOPO,
     state,
     auth_type: "rerequest"
   });
   msg.textContent = "Abrindo o Meta pra você permitir…";
   location.assign(url);
 }
-// Botão "Conectar no Meta Ads" da aba Campanhas (painel.js) usa o mesmo fluxo.
-window.AtomicMetaAds = { conectar: iniciarOAuthFacebook };
+// Botões da aba Campanhas (painel.js) usam o mesmo fluxo e estas ajudas.
+window.AtomicMetaAds = { conectar: iniciarOAuthFacebook, reconectar: iniciarOAuthFacebook,
+  tentarRenovarToken: tentarRenovarTokenFacebook, estadoToken: fbTokenEstado,
+  marcarTokenVencido: marcarFbTokenVencido, tempoRestante: fbTempoRestante };
 function capturarRetornoOAuthFacebook() {
   if (!location.hash || location.hash.length < 2) return false;
   const params = new URLSearchParams(location.hash.slice(1));
@@ -519,7 +702,9 @@ function capturarRetornoOAuthFacebook() {
   if (!token && !erro) return false;
   // Limpa o hash na hora: token não fica na barra de endereço nem no histórico visível.
   history.replaceState(null, "", location.pathname + location.search);
-  irPara("ajustes");
+  let retorno = "";
+  try { retorno = sessionStorage.getItem("atomic-fb-oauth-retorno") || ""; sessionStorage.removeItem("atomic-fb-oauth-retorno"); } catch {}
+  if (retorno !== "campanhas") irPara("ajustes");
   const msg = $("#msg-facebook");
   if (erro) { msg.textContent = "❌ O Facebook não autorizou: " + erro; return true; }
   let stateSalvo = "";
@@ -532,15 +717,21 @@ function capturarRetornoOAuthFacebook() {
   c.fbToken = token;
   const expira = Number(params.get("expires_in") || 0);
   c.fbTokenExpiraEm = expira > 0 ? Date.now() + expira * 1000 : 0;
+  c.fbTokenDuracaoSeg = expira > 0 ? expira : 0;
+  c.fbTokenOrigem = "oauth"; c.fbTokenVencido = false;
   salvarConfig(c);
   $("#fb-token").value = token;
-  msg.textContent = "✅ Permissão aprovada no Meta! Buscando suas contas pra você escolher…";
-  conectarFacebook(token);
+  renderFbTokenStatus();
+  msg.textContent = "✅ Permissão aprovada no Meta! " + (c.fbConta
+    ? "Mantive sua conta escolhida e já puxo campanhas, conjuntos e anúncios…"
+    : "Buscando suas contas pra você escolher…");
+  conectarFacebook(token, { origem: "oauth", expiraEm: c.fbTokenExpiraEm,
+    duracaoSeg: expira, retorno, puxarAutomatico: true });
   return true;
 }
 // Só valida ao sair do campo avançado; digitar/apagar nunca salva ID inválido.
 $("#fb-app-id").addEventListener("change", fbAppIdAtual);
-$("#btn-fb-oauth").addEventListener("click", iniciarOAuthFacebook);
+$("#btn-fb-oauth").addEventListener("click", () => iniciarOAuthFacebook({ retorno: "ajustes" }));
 $("#form-facebook").addEventListener("submit", (e) => { e.preventDefault(); conectarFacebook(); });
 $("#btn-fb-gasto").addEventListener("click", async () => {
   const c = lerConfig();
@@ -577,7 +768,7 @@ $("#fb-conta").addEventListener("change", () => {
   const c = lerConfig();
   const conta = fbContaNormalizada($("#fb-conta").value);
   $("#fb-conta").value = conta;
-  if (conta !== fbContaNormalizada(c.fbConta)) { c.fbCampanhas = []; c.fbConjuntos = []; c.fbAnuncios = []; c.fbAtualizado = 0; }
+  // Trocar a conta na mão também não apaga a lista salva (só puxada boa substitui).
   c.fbConta = conta; salvarConfig(c);
   $("#msg-facebook").textContent = conta ? "Conta salva: " + conta + " ✔ Toca em Puxar campanhas." : "Conta manual apagada.";
 });
@@ -597,7 +788,8 @@ $("#btn-salvar-webhooks").addEventListener("click", () => {
 });
 carregarConfig();
 renderFbPerfis();
-capturarRetornoOAuthFacebook();
+if (!capturarRetornoOAuthFacebook()) verificarValidadeTokenMeta();
+setInterval(() => { renderFbTokenStatus(); verificarValidadeTokenMeta(); }, 60 * 1000);
 preencherFormSom();
 
 // ---------- notificações personalizadas ----------
