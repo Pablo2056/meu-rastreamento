@@ -3,7 +3,7 @@
 // 2) Web Push: recebe a notificação de venda enviada pelo servidor (quando existir)
 //    e mostra no celular mesmo com o app fechado.
 
-const CACHE = "atomic-v14-id-app-meta-padrao";
+const CACHE = "atomic-v15-meta-ads-direto-sem-pedir-id";
 const ARQUIVOS = [
   "./",
   "./index.html",
@@ -31,6 +31,21 @@ self.addEventListener("activate", (e) => {
 
 self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET") return;
+  const url = new URL(e.request.url);
+  // Arquivos do próprio Atomic: rede primeiro, para uma versão antiga em cache
+  // nunca prender o celular num botão/fluxo já corrigido. Sem rede, usa o cache.
+  if (url.origin === self.location.origin) {
+    e.respondWith(
+      fetch(e.request)
+        .then((resposta) => {
+          const copia = resposta.clone();
+          caches.open(CACHE).then((cache) => cache.put(e.request, copia)).catch(() => {});
+          return resposta;
+        })
+        .catch(() => caches.match(e.request).then((cache) => cache || caches.match("./index.html")))
+    );
+    return;
+  }
   e.respondWith(
     caches.match(e.request).then((cache) => cache || fetch(e.request).catch(() => caches.match("./index.html")))
   );

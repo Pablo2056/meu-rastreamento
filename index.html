@@ -202,20 +202,16 @@
     <p class="nota">Toque em <strong>Conectar no Meta Ads</strong>: abre a <strong>tela oficial do Meta</strong> pedindo permissão (igual à UTMify). Você permite lá, volta pro Atomic e <strong>escolhe a conta</strong> tocando nela. Aí as campanhas dela vêm sozinhas.</p>
     <button type="button" id="btn-fb-oauth" class="btn-meta-ads">📘 Conectar no Meta Ads</button>
     <p id="msg-facebook" class="nota" role="status"></p>
-    <label>ID do app da Meta
-      <input id="fb-app-id" inputmode="numeric" autocomplete="off" value="1226951763018543" placeholder="ID do seu app da Meta">
-    </label>
-    <p class="nota">Esse ID já vem preenchido: é só tocar em <strong>Conectar no Meta Ads</strong> e permitir lá no Meta. Se um dia trocar de app, é só editar o número aqui.</p>
     <button type="button" id="btn-fb-gasto" class="secundario">Puxar campanhas da conta escolhida</button>
     <div id="fb-perfis" aria-live="polite"></div>
-    <details class="nota"><summary><strong>Onde pego o ID do app da Meta?</strong></summary>
-      <ol>
-        <li>Entra em <strong>developers.facebook.com</strong> → <strong>Meus apps</strong> → cria um app (tipo Empresa), se ainda não tiver.</li>
-        <li>No painel do app, copia o <strong>ID do app</strong> e cola aqui em cima.</li>
-        <li>Em <strong>Login do Facebook → Configurações</strong>, cola esta URL em <strong>URIs de redirecionamento OAuth válidas</strong>:
-          <input id="fb-redirect-uri" readonly value="" style="margin-top:8px"></li>
-        <li>Volta aqui e toca em <strong>Conectar no Meta Ads</strong>: aprova a permissão na tela do Facebook e escolhe a conta.</li>
-      </ol>
+    <details class="nota" id="fb-avancado"><summary><strong>Avançado — ID do app da Meta (já preenchido)</strong></summary>
+      <label style="margin-top:10px">ID do app da Meta
+        <input id="fb-app-id" inputmode="numeric" autocomplete="off" value="1226951763018543" placeholder="ID do seu app da Meta">
+      </label>
+      <p class="nota">Não precisa mexer aqui: o Atomic já usa esse ID sozinho. Se o campo ficar vazio ou inválido, ele volta automaticamente para o ID padrão.</p>
+      <label>URL de retorno configurada no app
+        <input id="fb-redirect-uri" readonly value="">
+      </label>
     </details>
     <form id="form-facebook">
       <details class="nota" id="fb-token-reserva"><summary><strong>Sem ID do app? Conectar com token (reserva)</strong></summary>

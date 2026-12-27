@@ -282,6 +282,17 @@ function salvarConfig(c) { localStorage.setItem(CHAVE_CONFIG, JSON.stringify(c))
 // ID do app da Meta do Pablo, já embutido: o botão abre a permissão direto,
 // sem ele precisar colar nada. O campo nos Ajustes continua editável.
 const FB_APP_ID_PADRAO = "1226951763018543";
+function fbAppIdValido(v) {
+  const id = String(v ?? "").trim().replace(/\D/g, "");
+  return /^\d{10,20}$/.test(id) ? id : "";
+}
+function fbAppIdSeguro(...candidatos) {
+  for (const candidato of candidatos) {
+    const id = fbAppIdValido(candidato);
+    if (id) return id;
+  }
+  return FB_APP_ID_PADRAO;
+}
 function fbContaNormalizada(v) {
   const limpo = String(v || "").trim().replace(/^act_/i, "").replace(/\D/g, "");
   return limpo ? "act_" + limpo : "";
@@ -290,7 +301,11 @@ function carregarConfig() {
   const c = lerConfig();
   $("#fb-conta").value = c.fbConta || "";
   $("#fb-token").value = c.fbToken || "";
-  $("#fb-app-id").value = c.fbAppId || FB_APP_ID_PADRAO;
+  // Um valor vazio/inválido salvo numa versão antiga nunca pode travar a conexão:
+  // corrige na abertura e volta sempre para o ID padrão embutido.
+  c.fbAppId = fbAppIdSeguro(c.fbAppId);
+  salvarConfig(c);
+  $("#fb-app-id").value = c.fbAppId;
   $("#fb-redirect-uri").value = fbRedirectUri();
   $("#vapid").value = c.vapid || "";
   document.querySelectorAll(".gateway").forEach((g) => {
@@ -433,27 +448,20 @@ async function conectarFacebook(tokenInformado) {
 // ---------- permissão oficial do Facebook (OAuth, igual à UTMify) ----------
 function fbRedirectUri() { return location.origin + location.pathname; }
 function fbAppIdAtual() {
-  // Campo editável: vale o que estiver nele; se estiver vazio, usa o padrão embutido.
-  const id = $("#fb-app-id").value.replace(/\D/g, "") || FB_APP_ID_PADRAO;
-  const c = lerConfig(); c.fbAppId = id; salvarConfig(c);
+  // O campo avançado é opcional. Vazio, incompleto ou inválido — inclusive um
+  // valor ruim que já esteja no localStorage — nunca bloqueia nem pede ID:
+  // usa o ID padrão embutido e já corrige campo + configuração salva.
+  const campo = $("#fb-app-id");
+  const c = lerConfig();
+  const id = fbAppIdSeguro(campo?.value, c.fbAppId);
+  if (campo) campo.value = id;
+  c.fbAppId = id;
+  salvarConfig(c);
   return id;
 }
 function iniciarOAuthFacebook() {
   const msg = $("#msg-facebook");
   const appId = fbAppIdAtual();
-  if (!appId) {
-    // Sem ID salvo não tem tela morta: leva direto ao campo, com 1 linha de explicação.
-    irPara("ajustes");
-    msg.textContent = "Falta só o ID do app da Meta aqui embaixo: cola ele e toca em Conectar no Meta Ads de novo pra abrir a permissão do Meta.";
-    const campo = $("#fb-app-id");
-    campo.classList.add("campo-destaque");
-    setTimeout(() => {
-      campo.scrollIntoView({ behavior: "smooth", block: "center" });
-      campo.focus({ preventScroll: true });
-    }, 60);
-    setTimeout(() => campo.classList.remove("campo-destaque"), 2600);
-    return;
-  }
   const state = (crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2));
   try { sessionStorage.setItem("atomic-fb-oauth-state", state); } catch {}
   const url = "https://www.facebook.com/v21.0/dialog/oauth?" + new URLSearchParams({
@@ -496,7 +504,8 @@ function capturarRetornoOAuthFacebook() {
   conectarFacebook(token);
   return true;
 }
-$("#fb-app-id").addEventListener("input", fbAppIdAtual);
+// Só valida ao sair do campo avançado; digitar/apagar nunca salva ID inválido.
+$("#fb-app-id").addEventListener("change", fbAppIdAtual);
 $("#btn-fb-oauth").addEventListener("click", iniciarOAuthFacebook);
 $("#form-facebook").addEventListener("submit", (e) => { e.preventDefault(); conectarFacebook(); });
 $("#btn-fb-gasto").addEventListener("click", async () => {

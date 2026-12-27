@@ -437,10 +437,19 @@
     $("#busca-camp").oninput = (e) => { buscaCamp = e.target.value.toLowerCase(); const v = e.target.value; render(ler()); const i = $("#busca-camp"); i.focus(); i.setSelectionRange(v.length, v.length); };
     $("#so-ativos").onchange = (e) => { soAtivos = e.target.checked; render(ler()); };
     $("#btn-conectar-meta-ads").onclick = () => {
-      // Abre direto a permissão oficial do Meta; sem ID do app salvo, o fluxo
-      // leva ao campo do ID nos Ajustes (sem tela morta).
-      if (window.AtomicMetaAds?.conectar) AtomicMetaAds.conectar();
-      else { irPara("ajustes"); setTimeout(() => $("#fb-app-id")?.focus(), 60); }
+      // Sempre abre direto a permissão oficial do Meta. Nunca rola para Ajustes
+      // nem pede ID: se o fluxo principal ainda não carregou, usa o ID padrão.
+      if (window.AtomicMetaAds?.conectar) { AtomicMetaAds.conectar(); return; }
+      const state = (crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2));
+      try { sessionStorage.setItem("atomic-fb-oauth-state", state); } catch {}
+      location.assign("https://www.facebook.com/v21.0/dialog/oauth?" + new URLSearchParams({
+        client_id: "1226951763018543",
+        redirect_uri: location.origin + location.pathname,
+        response_type: "token",
+        scope: "ads_read,pages_show_list",
+        state,
+        auth_type: "rerequest"
+      }));
     };
     const btnPuxar = $("#btn-puxar-fb");
     if (btnPuxar) btnPuxar.onclick = () => puxarCampanhasFacebook(true);
