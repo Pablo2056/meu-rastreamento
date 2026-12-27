@@ -281,3 +281,5 @@ nav button.mais:active{transform:scale(.92)}
 .config-secao[open]>summary::after{transform:rotate(180deg)}
 .config-corpo{padding:0 18px 18px}
 .config-corpo .gateway{margin:10px 0}
+.camp-botoes{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.trilha .link-botao{font-weight:700}
