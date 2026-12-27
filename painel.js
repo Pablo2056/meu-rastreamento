@@ -19,7 +19,6 @@
   const filtros = Object.assign({ periodo: "hoje", plataforma: "todas", produto: "todos", inicio: "", fim: "" }, lerCfg().filtros || {});
   let abaCamp = "campanhas", buscaCamp = "", soAtivos = false, statusVenda = "todas", selCampanha = null, selConjunto = null;
   const COLUNAS = [["veiculacao","Veiculação"],["gasto","Gasto"],["lucro","Lucro"],["roas","ROAS"],["vendas","Vendas"],["cpa","CPA"],["faturamento","Faturamento"],["diagnostico","Diagnóstico"],["margem","Margem"],["roi","ROI"],["ctr","CTR"],["cpc","CPC"],["cpm","CPM"],["frequencia","Frequência"],["hook","Hook"],["cliques","Cliques"],["pagina","Página"],["checkout","Checkout (IC)"],["custoIc","Custo/IC"],["paginaIc","Página→IC"],["convPagina","Conv. página"],["orderbumps","Order bumps"],["upsells","Upsells"]];
-  let colunas = lerCfg().colunas || ["gasto","lucro","roas","vendas","cpa","faturamento","diagnostico","margem","ctr","pagina","checkout","custoIc","orderbumps","upsells"];
 
   function salvarFiltros() { const c = lerCfg(); c.filtros = filtros; salvarCfg(c); }
   function intervalo() {
@@ -55,7 +54,14 @@
     const PRODUTOS = [["todos","Todos os produtos"],["Acervo do Marceneiro","Acervo do Marceneiro"],["PsicoMapa","PsicoMapa"],["Refrigeração na Prática","Refrigeração na Prática"],["Outra","Outra"]];
     $("#seletor-plataforma-valor").textContent = (PLATAFORMAS.find(([v]) => v === filtros.plataforma) || PLATAFORMAS[0])[1].replace("Todas as plataformas", "Todas");
     $("#seletor-produto-valor").textContent = (PRODUTOS.find(([v]) => v === filtros.produto) || PRODUTOS[0])[1].replace("Todos os produtos", "Todos");
-    document.querySelectorAll("[data-periodo]").forEach((b) => b.onclick = () => { filtros.periodo = b.dataset.periodo; salvarFiltros(); render(ler()); });
+    document.querySelectorAll("[data-periodo]").forEach((b) => { b.setAttribute("aria-pressed", filtros.periodo === b.dataset.periodo); b.onclick = () => {
+      filtros.periodo = b.dataset.periodo;
+      if (filtros.periodo === "personalizado" && (!filtros.inicio || !filtros.fim)) {
+        const iso = (d) => d.toISOString().slice(0, 10), hojeD = new Date(), iniD = new Date(); iniD.setDate(iniD.getDate() - 6);
+        filtros.inicio = iso(iniD); filtros.fim = iso(hojeD);
+      }
+      salvarFiltros(); render(ler());
+    }; });
     const fecharSeletor = () => { $("#seletor-folha").hidden = true; $("#seletor-fundo").hidden = true; };
     const abrirSeletor = (titulo, opcoes, atual, aoEscolher) => {
       $("#seletor-titulo").textContent = titulo;
@@ -239,7 +245,7 @@
 
     document.querySelectorAll("[data-atalho]").forEach((b) => b.onclick = () => {
       if (b.dataset.atalho === "funil") { $("#cartao-funil")?.scrollIntoView({ behavior: "smooth" }); return; }
-      if (b.dataset.atalho === "regras") { irPara("ajustes"); $("#form-painel")?.scrollIntoView({ behavior: "smooth" }); return; }
+      if (b.dataset.atalho === "regras") { window.abrirSecaoAjustes ? abrirSecaoAjustes("config-regras") : irPara("ajustes"); return; }
       irPara(b.dataset.atalho);
     });
 
@@ -292,7 +298,7 @@
         ? "Meta Ads conectado — falta escolher a conta: Ajustes → Meta Ads, toca numa conta da lista."
         : "Toca em Conectar no Meta Ads aqui em cima, permite lá no Meta e escolhe sua conta na volta.";
       render(ler());
-      if (mostrarMsg) { irPara("ajustes"); setTimeout(() => $("#form-facebook")?.scrollIntoView({ behavior: "smooth" }), 60); }
+      if (mostrarMsg) { window.abrirSecaoAjustes ? abrirSecaoAjustes("config-meta") : irPara("ajustes"); }
       return;
     }
     puxandoFb = true;
@@ -406,6 +412,7 @@
       const existente = [...mapa.values()].find((x) => x.nome === chaveGasto(g));
       if (abaCamp !== "campanhas" && listaMetaNivel.length && !existente) continue;
       const a = existente || pega(chaveGasto(g));
+      a.temGastoLocal = true;
       a.campanha = g.campanha || a.campanha; a.conjunto = g.conjunto || a.conjunto;
       a.gasto += Number(g.valor || 0); a.cliques += Number(g.cliques || 0);
       a.impressoes += Number(g.impressoes || 0); a.visitas += Number(g.visitas || 0); a.ics += Number(g.ics || 0);
@@ -434,7 +441,7 @@
     const rotuloFb = conectado ? "📘 Puxar campanhas do Meta Ads"
       : String(cfg.fbToken || "").trim() ? "📘 Escolher conta do Meta Ads" : "";
     const lista = agregarCampanhas(aprovadas || [], gastos || []);
-    const totalCampanhas = agregarCampanhas(aprovadas || [], gastos || []).length;
+    const totalCampanhas = (cfg.fbCampanhas || []).length || (abaCamp === "campanhas" ? lista.length : 0);
     const filtrada = lista.filter((a) => (!soAtivos || a.ativo) &&
       (!buscaCamp || (a.nome + " " + a.campanha).toLowerCase().includes(buscaCamp)));
     const statusTxt = (a) => a.statusFb === "ACTIVE" || (!a.statusFb && a.ativo) ? "Ativa"
@@ -459,7 +466,7 @@
           ${metrica("CPA", a.vendas && a.gasto ? fmt(a.gasto / a.vendas, moeda) : "—")}
           ${metrica("Impressões", a.impressoes)}
         </div>
-        <p class="camp-diag">${esc(a.diagnostico)}${a.fonte !== "Facebook" ? ` · <button type="button" class="link-botao" data-toggle="${esc(a.nome)}">${a.ativo ? "Pausar" : "Ativar"} no app</button>` : ""}</p>
+        <p class="camp-diag">${esc(a.diagnostico)}${a.fonte !== "Facebook" && a.temGastoLocal ? ` · <button type="button" class="link-botao" data-toggle="${esc(a.nome)}">${a.ativo ? "Pausar" : "Ativar"} no app</button>` : ""}</p>
         <div class="camp-botoes">
           ${abaCamp === "campanhas" && a.metaId ? `<button type="button" class="chip" data-abrir-conjuntos="${esc(a.metaId)}" data-nome="${esc(a.nome)}">Conjuntos ›</button>` : ""}
           ${abaCamp === "conjuntos" && a.metaId ? `<button type="button" class="chip" data-abrir-anuncios="${esc(a.metaId)}" data-nome="${esc(a.nome)}" data-campanha-id="${esc(a.campanhaId)}" data-campanha-nome="${esc(a.campanha)}">Anúncios ›</button>` : ""}
@@ -493,12 +500,15 @@
         <div class="vazio vazio-camp">
           <span class="vazio-icone">📣</span>
           <strong>Nenhum ${abaCamp === "conjuntos" ? "conjunto" : abaCamp === "anuncios" ? "anúncio" : "item"} aqui</strong>
-          <p>${!conectado ? "Falta <strong>conectar no Meta Ads</strong> e escolher a conta."
+          <p>${(buscaCamp || soAtivos) && lista.length ? "Nada com esse filtro. Limpa a busca ou desmarca <strong>Apenas ativas</strong>."
+            : !conectado ? "Falta <strong>conectar no Meta Ads</strong> e escolher a conta."
             : (cfg.fbErrosNivel && Object.keys(cfg.fbErrosNivel).length) ? "O Meta não liberou essa lista: " + esc(Object.values(cfg.fbErrosNivel)[0]) + " <strong>Reconecta uma vez</strong> e permite de novo."
             : !cfg.fbAtualizado ? "Conta escolhida, mas ainda não puxou: toca em <strong>Puxar campanhas do Meta Ads</strong>."
             : (selCampanha || selConjunto) ? "Nada dentro dessa seleção. Toca em <strong>Ver todos</strong> ou puxa do Meta de novo."
             : "Puxado do Meta e veio vazio nessa conta/período. Confere a conta escolhida em Ajustes → Meta Ads."}</p>
-          ${conectado ? `<button type="button" class="btn-meta-ads" data-puxar-vazio>📘 Puxar do Meta Ads</button>` : ""}
+          ${(buscaCamp || soAtivos) && lista.length ? `<button type="button" class="btn-meta-ads" data-limpar-filtro-camp>Limpar busca e filtro</button>`
+            : conectado ? `<button type="button" class="btn-meta-ads" data-puxar-vazio>📘 Puxar do Meta Ads</button>`
+            : `<button type="button" class="btn-meta-ads" data-conectar-vazio>📘 Conectar no Meta Ads</button>`}
         </div>`}
       </div>
       <p class="nota">Venda liga na campanha pelo <strong>utm_campaign</strong> (nome ou ID da campanha do Facebook). O <strong>interruptor</strong> ativa/pausa <strong>no Meta de verdade</strong>. Se o Meta recusar por permissão, toca em <strong>Conectar no Meta Ads</strong> uma vez e permite de novo pra liberar ativar/desativar.</p>`;
@@ -507,13 +517,16 @@
     document.querySelectorAll("[data-abrir-anuncios]").forEach((b) => b.onclick = () => { if (b.dataset.campanhaId) selCampanha = { id: b.dataset.campanhaId, nome: b.dataset.campanhaNome || selCampanha?.nome || "Campanha" }; selConjunto = { id: b.dataset.abrirAnuncios, nome: b.dataset.nome }; abaCamp = "anuncios"; render(ler()); });
     document.querySelectorAll("[data-trilha]").forEach((b) => b.onclick = () => { const t = b.dataset.trilha; if (t === "limpar" || t === "campanhas") { selCampanha = null; selConjunto = null; abaCamp = t === "campanhas" ? "campanhas" : abaCamp; } if (t === "conjuntos") { selConjunto = null; abaCamp = "conjuntos"; } render(ler()); });
     document.querySelectorAll("[data-puxar-vazio]").forEach((b) => b.onclick = () => puxarCampanhasFacebook(true));
+    document.querySelectorAll("[data-conectar-vazio]").forEach((b) => b.onclick = () => $("#btn-conectar-meta-ads")?.click());
+    document.querySelectorAll("[data-limpar-filtro-camp]").forEach((b) => b.onclick = () => { buscaCamp = ""; soAtivos = false; render(ler()); });
     document.querySelectorAll("[data-orcamento]").forEach((b) => b.onclick = async () => {
       const diario = Number(b.dataset.diario || 0), vitalicio = Number(b.dataset.vitalicio || 0);
       const campo = diario > 0 ? "daily_budget" : "lifetime_budget";
       const atual = (diario > 0 ? diario : vitalicio) / 100;
       const entrada = prompt("Orçamento " + (diario > 0 ? "diário" : "total (vitalício)") + " de \"" + b.dataset.nome + "\"\nAtual: R$ " + atual.toFixed(2).replace(".", ",") + "\nNovo valor em R$:", atual.toFixed(2).replace(".", ","));
       if (entrada == null) return;
-      const novo = Number(String(entrada).replace(/[^0-9,.-]/g, "").replace(".", "").replace(",", "."));
+      const limpo = String(entrada).trim().replace(/[^0-9,.-]/g, "");
+      const novo = Number(limpo.includes(",") ? limpo.replace(/\./g, "").replace(",", ".") : limpo);
       if (!isFinite(novo) || novo <= 0) { msgCamp = "❌ Valor inválido. Digita tipo 30 ou 30,50."; render(ler()); return; }
       if (!confirm("Mudar orçamento de \"" + b.dataset.nome + "\" pra R$ " + novo.toFixed(2).replace(".", ",") + (diario > 0 ? "/dia" : " no total") + " no Meta?")) return;
       const token = String(lerCfg().fbToken || "").trim();
@@ -555,6 +568,7 @@
     const btnPuxar = $("#btn-puxar-fb");
     if (btnPuxar) btnPuxar.onclick = () => puxarCampanhasFacebook(true);
     $("#btn-csv").onclick = async () => {
+      if (!filtrada.length) { alert("Nada pra copiar aqui — conecta no Meta Ads e puxa as campanhas primeiro."); return; }
       const csv = ["campanha;status;gasto;cliques;impressoes;vendas;faturamento;lucro;roas;cpa",
         ...filtrada.map((a) => [a.nome, statusTxt(a), a.gasto, a.cliques, a.impressoes, a.vendas, a.faturamento,
           a.lucro, a.gasto ? (a.faturamento / a.gasto).toFixed(2) : "", a.vendas && a.gasto ? (a.gasto / a.vendas).toFixed(2) : ""].join(";"))].join("\n");
@@ -627,7 +641,7 @@
         <div class="anuncio-linha"><div class="info"><strong>${esc(v.oferta)}</strong>
         <small>${new Date(v.data).toLocaleString("pt-BR")} · ${esc(v.conteudo || "sem anúncio")} · ${esc(platDe(v))} · ${esc(v.pagamento || "")}</small></div>
         <span class="selo ${statusDe(v)}">${statusDe(v)}</span><b>${fmt(v.valor, v.moeda)}</b></div>`).join("")
-        : `<p class="vazio">Nenhuma venda neste status e período.</p>`}`;
+        : `<p class="vazio">Nenhuma venda neste status e período.${vendas.length ? " Toca em <strong>Todas</strong> pra ver o resto." : " A venda entra sozinha pelo webhook — Ajustes → Vendas automáticas."}</p>`}`;
     document.querySelectorAll("[data-status]").forEach((b) => b.onclick = () => { statusVenda = b.dataset.status; render(ler()); });
   }
 
@@ -648,7 +662,7 @@
         ${criativos.size ? [...criativos.values()].sort((a, b) => b.hook - a.hook).map((c) => `
           <div class="criativo"><div class="linha"><span>${esc(c.nome)}</span><span>Hook ${pct(c.hook)} · Ret. ${pct(c.retencao)}</span></div>
           <div class="trilha"><i style="width:${Math.min(100, c.hook)}%"></i></div></div>`).join("")
-          : `<p class="sub">Sem criativos com hook/retenção ainda.</p>`}
+          : `<p class="sub">Sem criativos com hook/retenção ainda — isso aparece quando o Meta Ads estiver conectado e puxando os anúncios.</p>`}
         <p class="sub" style="margin-top:12px">Hook = quem deu play ÷ impressões. Retenção = quem viu 75% ÷ impressões.</p>
       </div>`;
   }
@@ -656,10 +670,22 @@
   // ---------- sem login: abre direto no painel ----------
 
   // ---------- topo / regras ----------
-  $("#btn-olho").addEventListener("click", () => document.body.classList.toggle("valores-ocultos"));
-  $("#btn-sino").addEventListener("click", () => irPara("ajustes"));
-  $("#btn-atualizar").addEventListener("click", () => render(ler()));
+  $("#btn-olho").addEventListener("click", (e) => {
+    const oculto = document.body.classList.toggle("valores-ocultos");
+    e.currentTarget.setAttribute("aria-pressed", oculto);
+    e.currentTarget.title = oculto ? "Mostrar valores" : "Ocultar valores";
+  });
+  $("#btn-sino").addEventListener("click", () => window.abrirSecaoAjustes ? abrirSecaoAjustes("config-notificacoes") : irPara("ajustes"));
+  $("#btn-atualizar").addEventListener("click", async (e) => {
+    render(ler());
+    const cfgA = lerCfg();
+    if (cfgA.fbConta && cfgA.fbToken) { const btn = e.currentTarget; btn.disabled = true; try { await puxarCampanhasFacebook(false); } finally { btn.disabled = false; } }
+  });
   $("#btn-ver-vendas").addEventListener("click", () => irPara("ofertas"));
+  $("#seletor-oferta").addEventListener("change", (e) => {
+    filtros.produto = e.target.value === "__todas" ? "todos" : e.target.value;
+    salvarFiltros(); render(ler());
+  });
   $("#data-inicio").addEventListener("change", (e) => { filtros.inicio = e.target.value; salvarFiltros(); render(ler()); });
   $("#data-fim").addEventListener("change", (e) => { filtros.fim = e.target.value; salvarFiltros(); render(ler()); });
   const regras = lerCfg().painel || {};
@@ -685,7 +711,11 @@
   function fecharAcoes() { folha.hidden = true; fundo.hidden = true; }
   $("#btn-acoes-rapidas").addEventListener("click", abrirAcoes);
   fundo.addEventListener("click", fecharAcoes);
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !folha.hidden) fecharAcoes(); });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if (!folha.hidden) fecharAcoes();
+    const sel = $("#seletor-folha"); if (sel && !sel.hidden) { sel.hidden = true; $("#seletor-fundo").hidden = true; }
+  });
   const mostrarResultado = (html) => { resultado.innerHTML = html; resultado.hidden = false; resultado.scrollIntoView({ behavior: "smooth", block: "nearest" }); };
   const linhaComp = (rotulo, atual, anterior, formatar) => {
     const dif = (atual == null || anterior == null || !anterior) ? "—" : pct((atual - anterior) / Math.abs(anterior) * 100);
@@ -708,7 +738,13 @@
         + ((!r.vendas && !r.vendasAnt) ? `<p class="sub" style="margin:10px 0 0">Sem vendas nos dois períodos ainda — nada pra comparar.</p>` : ""));
       return;
     }
-    if (acao === "atualizar") { if (window.render) window.render(); else render(ler()); mostrarResultado(`<h3>Atualizado ✔</h3><p class="sub" style="margin:0">Dados relidos neste celular agora.</p>`); return; }
+    if (acao === "atualizar") {
+      render(ler());
+      const cfgA = lerCfg();
+      if (cfgA.fbConta && cfgA.fbToken) { mostrarResultado(`<h3>Atualizando…</h3><p class="sub" style="margin:0">Puxando campanhas do Meta Ads.</p>`); await puxarCampanhasFacebook(false); mostrarResultado(`<h3>Atualizado ✔</h3><p class="sub" style="margin:0">Campanhas puxadas do Meta Ads agora.</p>`); }
+      else mostrarResultado(`<h3>Atualizado ✔</h3><p class="sub" style="margin:0">Dados relidos neste celular. Conecta no Meta Ads pra puxar campanhas também.</p>`);
+      return;
+    }
     if (acao === "som") {
       const c = lerCfg(); c.som = { ligado: true, tipo: "caixa", volume: 80, ...(c.som || {}) };
       c.som.ligado = !c.som.ligado; salvarCfg(c);
@@ -729,7 +765,7 @@
       } else mostrarResultado(`<h3>Notificações bloqueadas</h3><p class="sub" style="margin:0">Libere nas configurações do navegador/app e toque de novo.</p>`);
       return;
     }
-    if (acao === "ajustes") { fecharAcoes(); irPara("ajustes"); setTimeout(() => $("#form-painel")?.scrollIntoView({ behavior: "smooth" }), 60); return; }
+    if (acao === "ajustes") { fecharAcoes(); window.abrirSecaoAjustes ? abrirSecaoAjustes("config-regras") : irPara("ajustes"); return; }
     if (acao === "meta") { window.open("https://adsmanager.facebook.com/adsmanager/manage/campaigns", "_blank"); return; }
   }));
 

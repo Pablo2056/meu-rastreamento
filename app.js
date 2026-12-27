@@ -21,8 +21,17 @@ function irPara(tela) {
   window.scrollTo({ top: 0 });
 }
 document.querySelectorAll("nav button[data-tela]").forEach((b) => b.addEventListener("click", () => irPara(b.dataset.tela)));
+// Abre Ajustes já na seção certa (seção fechada não aparece só com scroll).
+function abrirSecaoAjustes(id) {
+  irPara("ajustes");
+  const secao = document.getElementById(id);
+  if (secao) { secao.open = true; setTimeout(() => secao.scrollIntoView({ behavior: "smooth", block: "start" }), 60); }
+}
+window.abrirSecaoAjustes = abrirSecaoAjustes;
 $("#btn-ajustes-topo").addEventListener("click", () => irPara("ajustes"));
-$("#btn-horarios-ajustes").addEventListener("click", () => irPara("ajustes"));
+$("#btn-horarios-ajustes").addEventListener("click", () => abrirSecaoAjustes("config-notificacoes"));
+$("#btn-resumo-webhooks")?.addEventListener("click", () => abrirSecaoAjustes("config-webhooks"));
+$("#btn-ofertas-webhooks")?.addEventListener("click", () => abrirSecaoAjustes("config-webhooks"));
 $("#seletor-oferta").addEventListener("change", render);
 $("#btn-ocultar-ticket").addEventListener("click", (e) => {
   const corpo = $("#ticket-corpo");
@@ -154,8 +163,21 @@ function agrupar(listaSel, vazioSel, vendas, chaveFn, extraFn) {
 
 // ---------- apagar dados ----------
 const apagar = () => { localStorage.removeItem(CHAVE); render(); };
-$("#btn-apagar").addEventListener("click", () => { if (confirm("Apagar todos os dados deste celular?")) apagar(); });
-$("#btn-limpar-exemplo").addEventListener("click", apagar);
+// "Apagar exemplos" apaga SÓ o que é exemplo — venda real fica.
+$("#btn-limpar-exemplo").addEventListener("click", () => {
+  const d = ler();
+  d.vendas = (d.vendas || []).filter((v) => !v.exemplo);
+  d.gastos = (d.gastos || []).filter((g) => !g.exemplo);
+  d.exemplo = false; salvar(d); render();
+});
+$("#btn-apagar").addEventListener("click", () => {
+  if (!confirm("Apagar TODOS os dados deste celular? Vendas, campanhas salvas, token do Meta Ads e configurações somem.")) return;
+  localStorage.removeItem(CHAVE);
+  localStorage.removeItem("rastreamento-pablo-config-v1");
+  localStorage.removeItem("rastreamento-pablo-avisos-v1");
+  carregarConfig(); renderFbPerfis(); preencherFormSom(); preencherFormNotificacoes(); render();
+  alert("Dados apagados ✔ O Atomic voltou ao zero.");
+});
 
 // ---------- notificações ----------
 async function notificarLocal(titulo, texto, tipo) {
@@ -186,10 +208,18 @@ function preencherFormSom() {
   $("#som-volume").value = c.volume;
   $("#som-volume-valor").textContent = "· " + c.volume + "%";
 }
+function salvarSomAtual() {
+  const c = lerConfig();
+  c.som = { ligado: $("#som-ligado").checked, tipo: $("#som-tipo").value, volume: Number($("#som-volume").value) };
+  salvarConfig(c);
+}
 $("#som-volume").addEventListener("input", (e) => {
   $("#som-volume-valor").textContent = "· " + e.target.value + "%";
 });
+$("#som-volume").addEventListener("change", salvarSomAtual);
+$("#som-ligado").addEventListener("change", salvarSomAtual);
 $("#som-tipo").addEventListener("change", (e) => {
+  salvarSomAtual();
   if (window.SomPablo) SomPablo.tocar(e.target.value, Number($("#som-volume").value) / 100);
 });
 $("#btn-testar-som").addEventListener("click", () => {
@@ -216,6 +246,7 @@ $("#btn-permissao").addEventListener("click", async () => {
   estadoNotificacao();
 });
 $("#btn-teste-notificacao").addEventListener("click", async () => {
+  if (!("Notification" in window)) { estadoNotificacao(); alert("Este navegador não suporta notificações."); return; }
   if (Notification.permission !== "granted") await Notification.requestPermission();
   estadoNotificacao();
   const ok = await notificarLocal("💰 Venda nova! (teste)",
@@ -227,6 +258,7 @@ $("#btn-teste-notificacao").addEventListener("click", async () => {
 $("#btn-push").addEventListener("click", async () => {
   const msg = $("#msg-push");
   const chave = $("#vapid").value.trim();
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) { msg.textContent = "Este navegador não suporta aviso com o app fechado. Instala o Atomic na tela inicial e tenta de novo."; return; }
   if (!chave) { msg.textContent = "Falta a chave pública VAPID do servidor. Sem servidor de push, só funciona a notificação local de teste."; return; }
   try {
     const reg = await navigator.serviceWorker.ready;
@@ -259,11 +291,13 @@ let promptInstalar = null;
 window.addEventListener("beforeinstallprompt", (e) => {
   e.preventDefault(); promptInstalar = e; $("#btn-instalar").hidden = false;
 });
-$("#btn-instalar").addEventListener("click", async () => {
-  if (!promptInstalar) return;
+async function instalarAtomic() {
+  if (!promptInstalar) { alert("Pra instalar: toca nos três pontinhos do navegador → Adicionar à tela inicial. Aí o Atomic vira um app no seu celular."); return; }
   promptInstalar.prompt(); await promptInstalar.userChoice;
   promptInstalar = null; $("#btn-instalar").hidden = true;
-});
+}
+$("#btn-instalar").addEventListener("click", instalarAtomic);
+$("#btn-instalar-ajustes")?.addEventListener("click", instalarAtomic);
 
 // ---------- service worker ----------
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
@@ -510,7 +544,7 @@ $("#btn-fb-oauth").addEventListener("click", iniciarOAuthFacebook);
 $("#form-facebook").addEventListener("submit", (e) => { e.preventDefault(); conectarFacebook(); });
 $("#btn-fb-gasto").addEventListener("click", async () => {
   const c = lerConfig();
-  if (!c.fbToken || !c.fbConta) { $("#msg-facebook").textContent = "Toca em Conectar no Meta Ads, permite lá no Meta e escolhe uma conta primeiro 👇"; renderFbPerfis(); return; }
+  if (!c.fbToken || !c.fbConta) { $("#msg-facebook").textContent = "Toca em Conectar no Meta Ads, permite lá no Meta e escolhe uma conta primeiro 👇"; renderFbPerfis(); $("#fb-perfis")?.scrollIntoView({ behavior: "smooth" }); return; }
   if (window.AtomicPainel?.puxarCampanhasFacebook) await AtomicPainel.puxarCampanhasFacebook(true);
 });
 
@@ -520,14 +554,34 @@ function atualizarUrlWebhook(g) {
   g.querySelector(".wh-url").value = servidor ? servidor + "/webhook/" + g.dataset.gateway : "";
 }
 document.querySelectorAll(".gateway").forEach((g) => {
-  g.querySelector(".wh-servidor").addEventListener("input", () => atualizarUrlWebhook(g));
+  // URL do servidor é uma só: digitou num gateway, vale pra todos.
+  g.querySelector(".wh-servidor").addEventListener("input", () => {
+    const v = g.querySelector(".wh-servidor").value;
+    document.querySelectorAll(".gateway").forEach((outro) => {
+      outro.querySelector(".wh-servidor").value = v; atualizarUrlWebhook(outro);
+    });
+  });
   g.querySelector(".btn-copiar").addEventListener("click", async () => {
-    const url = g.querySelector(".wh-url").value;
-    if (!url) { $("#msg-webhooks").textContent = "Preenche a URL do seu servidor primeiro."; return; }
+    const campo = g.querySelector(".wh-url"), url = campo.value;
+    if (!url) { $("#msg-webhooks").textContent = "Preenche a URL do seu servidor primeiro."; g.querySelector(".wh-servidor").focus(); return; }
     try { await navigator.clipboard.writeText(url); $("#msg-webhooks").textContent = "Link copiado ✔ Cola lá dentro do gateway."; }
-    catch { g.querySelector(".wh-url").select(); document.execCommand("copy"); $("#msg-webhooks").textContent = "Link copiado ✔"; }
+    catch {
+      campo.select();
+      const ok = document.execCommand && document.execCommand("copy");
+      $("#msg-webhooks").textContent = ok ? "Link copiado ✔" : "Não deu pra copiar sozinho — o link tá selecionado, copia na mão.";
+    }
   });
 });
+// Campos avançados salvam ao sair deles (nada fica digitado e perdido).
+$("#fb-conta").addEventListener("change", () => {
+  const c = lerConfig();
+  const conta = fbContaNormalizada($("#fb-conta").value);
+  $("#fb-conta").value = conta;
+  if (conta !== fbContaNormalizada(c.fbConta)) { c.fbCampanhas = []; c.fbConjuntos = []; c.fbAnuncios = []; c.fbAtualizado = 0; }
+  c.fbConta = conta; salvarConfig(c);
+  $("#msg-facebook").textContent = conta ? "Conta salva: " + conta + " ✔ Toca em Puxar campanhas." : "Conta manual apagada.";
+});
+$("#vapid").addEventListener("change", () => { const c = lerConfig(); c.vapid = $("#vapid").value.trim(); salvarConfig(c); });
 $("#btn-salvar-webhooks").addEventListener("click", () => {
   const c = lerConfig(); c.webhooks = c.webhooks || {};
   document.querySelectorAll(".gateway").forEach((g) => {

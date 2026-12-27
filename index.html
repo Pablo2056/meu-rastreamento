@@ -94,7 +94,7 @@
     <div id="painel-inicio"></div>
     <h2>Últimas vendas <button type="button" class="chip" id="btn-ver-vendas" style="float:right">Ver todas →</button></h2>
     <ul id="lista-ultimas" class="lista"></ul>
-    <p id="vazio-resumo" class="vazio">Nenhuma venda ainda. A venda entra <strong>automática pelo webhook</strong> do gateway — conecte em <strong>Ajustes</strong> (⚙ no topo).</p>
+    <p id="vazio-resumo" class="vazio">Nenhuma venda ainda. A venda entra <strong>automática pelo webhook</strong> do gateway.<br><br><button type="button" class="chip" id="btn-resumo-webhooks">Conectar webhook →</button></p>
   </section>
 
   <!-- VENDAS / OFERTAS -->
@@ -102,7 +102,7 @@
     <h2>Vendas</h2><p class="nota">Venda só entra <strong>automática</strong>, pelo webhook do gateway (Cakto, Wiven, Lastlink e Hotmart). Sem lançamento manual.</p><div id="painel-vendas" style="margin-top:16px"></div>
     <h2>Vendas por oferta</h2>
     <ul id="lista-ofertas" class="lista"></ul>
-    <p class="vazio" id="vazio-ofertas">Sem dados ainda — não verificado.</p>
+    <p class="vazio" id="vazio-ofertas">Sem vendas ainda. Conecte o webhook do gateway pra venda entrar sozinha.<br><br><button type="button" class="chip" id="btn-ofertas-webhooks">Conectar webhook →</button></p>
     <div class="nota">
       Ofertas cadastradas: <strong>Acervo do Marceneiro</strong> (Portugal, 17,90€, Cakto — checkout ainda sem link),
       <strong>PsicoMapa</strong> (Wiven) e <strong>Refrigeração na Prática</strong> (Lastlink, estacionado).
@@ -136,7 +136,7 @@
     <h2>Configurações</h2>
     <p class="nota">Tudo guardado só neste celular.</p>
 
-    <details class="config-secao" open>
+    <details class="config-secao" id="config-meta" open>
       <summary><span>📘 Meta Ads</span><small>Conectar e escolher a conta</small></summary>
       <div class="config-corpo">
 <p class="nota">Toca, permite no Meta e escolhe a conta. Já conectou? Reconecta uma vez pra liberar ativar/desativar.</p>
@@ -147,7 +147,7 @@
       </div>
     </details>
 
-    <details class="config-secao">
+    <details class="config-secao" id="config-webhooks">
       <summary><span>🔗 Vendas automáticas</span><small>Webhook de todos os gateways</small></summary>
       <div class="config-corpo">
 
@@ -192,7 +192,7 @@
       </div>
     </details>
 
-    <details class="config-secao">
+    <details class="config-secao" id="config-notificacoes">
       <summary><span>🔔 Notificações e som</span><small>Avisos de venda e resumos</small></summary>
       <div class="config-corpo">
 <div class="nota" id="estado-notificacao">Verificando permissão…</div>
@@ -255,7 +255,7 @@
       </div>
     </details>
 
-    <details class="config-secao">
+    <details class="config-secao" id="config-regras">
       <summary><span>🎯 Meta do mês e regras</span><small>Meta, CPA, custos e taxas</small></summary>
       <div class="config-corpo">
 
@@ -269,7 +269,7 @@
       </div>
     </details>
 
-    <details class="config-secao">
+    <details class="config-secao" id="config-avancado">
       <summary><span>⚙️ Avançado</span><small>ID do app, token, servidor e dados</small></summary>
       <div class="config-corpo">
 <details class="nota" id="fb-avancado"><summary><strong>Avançado — ID do app da Meta (já preenchido)</strong></summary>
@@ -309,6 +309,9 @@
     <h3 class="subtitulo-config">🔒 Segurança</h3>
     <p class="nota">Token e chaves ficam só neste celular. Nunca compartilhe.</p>
 
+    <h3 class="subtitulo-config">Instalar no celular</h3>
+    <button id="btn-instalar-ajustes" class="secundario">📲 Instalar o Atomic</button>
+    <p class="nota">Se não abrir a instalação, toca nos <strong>três pontinhos do navegador</strong> → <strong>Adicionar à tela inicial</strong>.</p>
     <h3 class="subtitulo-config">Dados</h3>
     <button id="btn-apagar" class="perigo">Apagar todos os dados deste celular</button>
     <p class="nota">Os dados ficam salvos só neste celular. Com o servidor ligado, as vendas chegam pelo webhook e o aviso toca mesmo com o app fechado.</p>

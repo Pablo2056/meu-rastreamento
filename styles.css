@@ -186,7 +186,7 @@ details.nota ol{margin:10px 0;padding-left:20px;line-height:1.65}
 .anuncio-linha .info{flex:1;min-width:0}.anuncio-linha small{display:block;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .interruptor{width:48px;height:28px;flex:0 0 48px;border-radius:999px;padding:3px;background:#263650;box-shadow:none}.interruptor i{display:block;width:22px;height:22px;border-radius:50%;background:#9fb0c9;transition:.18s}.interruptor.ligado{background:var(--azul-vivo)}.interruptor.ligado i{transform:translateX(20px);background:#fff}.camp-cabeca .interruptor{flex:0 0 48px;margin-top:1px}.interruptor:disabled{opacity:.55}
 .criativo{margin-top:14px}.criativo .linha{display:flex;justify-content:space-between;font-size:13.5px}.trilha{height:8px;background:#1e2c47;border-radius:99px;overflow:hidden;margin-top:6px}.trilha i{display:block;height:100%;background:linear-gradient(90deg,#1d4ed8,#93c5fd);border-radius:99px}
-body.valores-ocultos .hero-valor strong,body.valores-ocultos .ticket strong,body.valores-ocultos .metrica strong,body.valores-ocultos .lista .linha strong:last-child{filter:blur(9px)}
+body.valores-ocultos .hero-valor strong,body.valores-ocultos .hero-fat strong,body.valores-ocultos .hero-metricas strong,body.valores-ocultos .ticket strong,body.valores-ocultos .metrica strong,body.valores-ocultos .lista .linha strong:last-child,body.valores-ocultos .camp-metrica strong,body.valores-ocultos .anuncio-linha b,body.valores-ocultos .linha-item b{filter:blur(9px)}
 
 /* ---------- Ações rápidas (botão +) ---------- */
 .acoes-fundo{position:fixed;inset:0;background:rgba(2,6,16,.72);backdrop-filter:blur(3px);z-index:20}
@@ -283,3 +283,8 @@ nav button.mais:active{transform:scale(.92)}
 .config-corpo .gateway{margin:10px 0}
 .camp-botoes{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
 .trilha .link-botao{font-weight:700}
+button:disabled{opacity:.55;cursor:wait;transform:none}
+button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid rgba(56,189,248,.75);outline-offset:2px}
+.vazio .chip{margin-top:4px}
+#btn-atualizar:disabled{animation:girar .8s linear infinite}
+@keyframes girar{to{transform:rotate(360deg)}}
