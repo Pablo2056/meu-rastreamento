@@ -760,7 +760,6 @@
     e.currentTarget.setAttribute("aria-pressed", oculto);
     e.currentTarget.title = oculto ? "Mostrar valores" : "Ocultar valores";
   });
-  $("#btn-sino").addEventListener("click", () => window.abrirSecaoAjustes ? abrirSecaoAjustes("config-notificacoes") : irPara("ajustes"));
   $("#btn-atualizar").addEventListener("click", async (e) => {
     render(ler());
     const cfgA = lerCfg();

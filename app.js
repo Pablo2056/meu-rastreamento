@@ -28,7 +28,6 @@ function abrirSecaoAjustes(id) {
   if (secao) { secao.open = true; setTimeout(() => secao.scrollIntoView({ behavior: "smooth", block: "start" }), 60); }
 }
 window.abrirSecaoAjustes = abrirSecaoAjustes;
-$("#btn-ajustes-topo").addEventListener("click", () => irPara("ajustes"));
 $("#btn-horarios-ajustes").addEventListener("click", () => abrirSecaoAjustes("config-notificacoes"));
 $("#btn-resumo-webhooks")?.addEventListener("click", () => abrirSecaoAjustes("config-webhooks"));
 $("#btn-ofertas-webhooks")?.addEventListener("click", () => abrirSecaoAjustes("config-webhooks"));
