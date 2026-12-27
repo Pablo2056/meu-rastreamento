@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exclusão de Dados — Atomic</title>
+<meta name="description" content="Como excluir os dados guardados pelo Atomic e revogar a permissão do Facebook.">
+<meta name="theme-color" content="#030712">
+<link rel="icon" href="icons/icon-192.png">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff;line-height:1.6;
+    background:radial-gradient(900px 500px at 50% -10%,#0b2a5b 0%,#081426 42%,#030712 78%);min-height:100vh}
+  main{max-width:720px;margin:0 auto;padding:32px 20px 56px}
+  .marca{display:flex;align-items:center;gap:12px;margin-bottom:28px}
+  .marca img{width:48px;height:48px;border-radius:13px;box-shadow:0 0 22px rgba(37,99,235,.65)}
+  .marca strong{font-size:24px;letter-spacing:-.02em}
+  .marca span{display:block;font-size:13px;color:#9fb0c9}
+  h1{font-size:30px;line-height:1.2;margin:0 0 8px;letter-spacing:-.02em}
+  .atualizado{color:#9fb0c9;font-size:14px;margin:0 0 28px}
+  section{background:rgba(15,23,42,.85);border:1px solid rgba(37,99,235,.22);border-radius:20px;
+    padding:20px 22px;margin-bottom:14px;box-shadow:0 18px 40px -18px rgba(0,0,0,.8)}
+  h2{font-size:18px;margin:0 0 10px;color:#93c5fd}
+  p,li{color:#e5edf9;font-size:15.5px}
+  p{margin:0 0 10px}
+  p:last-child{margin-bottom:0}
+  ol,ul{margin:0;padding-left:22px}
+  li{margin-bottom:8px}
+  li:last-child{margin-bottom:0}
+  a{color:#38bdf8}
+  .destaque{border-color:rgba(56,189,248,.45)}
+  footer{color:#9fb0c9;font-size:13.5px;text-align:center;margin-top:28px}
+</style>
+</head>
+<body>
+<main>
+  <div class="marca">
+    <img src="icons/icon-192.png" alt="Atomic">
+    <div><strong>Atomic</strong><span>Acompanhamento de campanhas e vendas</span></div>
+  </div>
+
+  <h1>Exclusão de Dados</h1>
+  <p class="atualizado">Última atualização: 27 de dezembro de 2026</p>
+
+  <section class="destaque">
+    <h2>Resumo</h2>
+    <p>O Atomic é um aplicativo de uso pessoal e guarda os dados <strong>somente no celular do
+    usuário</strong>. Não existe conta do Atomic em servidor do desenvolvedor, então a exclusão é
+    feita pelo próprio usuário, em poucos toques, seguindo os passos abaixo.</p>
+  </section>
+
+  <section>
+    <h2>1. Apagar os dados dentro do Atomic</h2>
+    <ol>
+      <li>Abra o Atomic no celular.</li>
+      <li>Toque no ícone de <strong>ajustes</strong> (engrenagem) para abrir as Configurações.</li>
+      <li>Abra a seção <strong>Avançado</strong>.</li>
+      <li>Toque em <strong>Apagar todos os dados</strong> e confirme.</li>
+    </ol>
+    <p>Isso apaga campanhas, vendas, configurações e o token de acesso ao Meta guardados no
+    celular. O aplicativo volta ao estado inicial, zerado.</p>
+  </section>
+
+  <section>
+    <h2>2. Revogar a permissão do Facebook</h2>
+    <ol>
+      <li>Abra o Facebook e entre em <strong>Configurações e privacidade → Configurações</strong>.</li>
+      <li>Procure <strong>Apps e sites</strong> (ou “Integrações comerciais”, conforme a versão).</li>
+      <li>Encontre o aplicativo <strong>Atomic</strong> e toque em <strong>Remover</strong>.</li>
+    </ol>
+    <p>Depois disso, o Atomic não consegue mais ler nem alterar campanhas da sua conta de anúncios,
+    até que você conecte novamente.</p>
+  </section>
+
+  <section>
+    <h2>3. Desconectar os gateways de pagamento</h2>
+    <p>Se você colou o link de webhook do Atomic em algum gateway (Cakto, Wiven, Lastlink ou
+    Hotmart), apague esse webhook nas configurações do próprio gateway para parar de enviar
+    eventos de venda.</p>
+  </section>
+
+  <section>
+    <h2>4. Remover o aplicativo do celular</h2>
+    <p>Se o Atomic estiver instalado na tela inicial, pressione e segure o ícone e escolha
+    <strong>Desinstalar</strong> (ou “Remover da tela inicial”). Junto com o passo 1, isso elimina
+    os dados guardados localmente.</p>
+  </section>
+
+  <section>
+    <h2>Dúvidas ou pedido de exclusão</h2>
+    <p>Como os dados ficam apenas no seu celular, não há cópia em servidor do desenvolvedor para
+    apagar. Se ainda assim precisar de ajuda ou quiser registrar um pedido de exclusão, fale com o
+    desenvolvedor pelo GitHub:
+    <a href="https://github.com/Pablo2056" rel="noopener">github.com/Pablo2056</a>.</p>
+    <p>Veja também a <a href="privacidade.html">Política de Privacidade</a> do Atomic.</p>
+  </section>
+
+  <footer>Atomic — aplicativo pessoal de acompanhamento de campanhas e vendas.</footer>
+</main>
+</body>
+</html>

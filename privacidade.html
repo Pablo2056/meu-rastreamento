@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Política de Privacidade — Atomic</title>
+<meta name="description" content="Política de privacidade do Atomic, aplicativo pessoal de acompanhamento de campanhas e vendas.">
+<meta name="theme-color" content="#030712">
+<link rel="icon" href="icons/icon-192.png">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff;line-height:1.6;
+    background:radial-gradient(900px 500px at 50% -10%,#0b2a5b 0%,#081426 42%,#030712 78%);min-height:100vh}
+  main{max-width:720px;margin:0 auto;padding:32px 20px 56px}
+  .marca{display:flex;align-items:center;gap:12px;margin-bottom:28px}
+  .marca img{width:48px;height:48px;border-radius:13px;box-shadow:0 0 22px rgba(37,99,235,.65)}
+  .marca strong{font-size:24px;letter-spacing:-.02em}
+  .marca span{display:block;font-size:13px;color:#9fb0c9}
+  h1{font-size:30px;line-height:1.2;margin:0 0 8px;letter-spacing:-.02em}
+  .atualizado{color:#9fb0c9;font-size:14px;margin:0 0 28px}
+  section{background:rgba(15,23,42,.85);border:1px solid rgba(37,99,235,.22);border-radius:20px;
+    padding:20px 22px;margin-bottom:14px;box-shadow:0 18px 40px -18px rgba(0,0,0,.8)}
+  h2{font-size:18px;margin:0 0 10px;color:#93c5fd}
+  p,li{color:#e5edf9;font-size:15.5px}
+  p{margin:0 0 10px}
+  p:last-child{margin-bottom:0}
+  ul{margin:0;padding-left:20px}
+  li{margin-bottom:6px}
+  li:last-child{margin-bottom:0}
+  a{color:#38bdf8}
+  .destaque{border-color:rgba(56,189,248,.45)}
+  footer{color:#9fb0c9;font-size:13.5px;text-align:center;margin-top:28px}
+</style>
+</head>
+<body>
+<main>
+  <div class="marca">
+    <img src="icons/icon-192.png" alt="Atomic">
+    <div><strong>Atomic</strong><span>Acompanhamento de campanhas e vendas</span></div>
+  </div>
+
+  <h1>Política de Privacidade</h1>
+  <p class="atualizado">Última atualização: 27 de dezembro de 2026</p>
+
+  <section class="destaque">
+    <h2>Resumo</h2>
+    <p>O Atomic é um aplicativo de <strong>uso pessoal</strong>, feito para o próprio dono acompanhar
+    as suas campanhas de anúncios e as suas vendas. Os dados ficam <strong>guardados no celular
+    do usuário</strong>. Não vendemos dados, não compartilhamos dados com terceiros para publicidade
+    e não usamos rastreadores de terceiros.</p>
+  </section>
+
+  <section>
+    <h2>Quais dados o Atomic acessa</h2>
+    <ul>
+      <li><strong>Dados da conta de anúncios do Meta</strong> (somente com a permissão do usuário,
+      concedida na tela oficial do Facebook): nomes, status e orçamento de campanhas, conjuntos e
+      anúncios, e métricas como gasto, cliques e impressões. Essas informações são lidas para
+      exibição no painel e, quando o usuário toca nos controles, para ativar/pausar campanhas e
+      alterar orçamentos na própria conta dele.</li>
+      <li><strong>Dados de vendas</strong> enviados pelos gateways de pagamento que o próprio
+      usuário conecta (por exemplo Cakto, Wiven, Lastlink e Hotmart), por meio de webhook:
+      valor, status do pagamento, produto e parâmetros de campanha (UTMs).</li>
+      <li><strong>Configurações do aplicativo</strong>: conta de anúncios escolhida, metas,
+      preferências de notificação e som.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Onde os dados ficam</h2>
+    <p>Os dados do painel — campanhas, vendas, configurações e o token de acesso ao Meta — ficam
+    armazenados <strong>localmente no navegador/celular do usuário</strong> (armazenamento local
+    do navegador). O Atomic não tem banco de dados próprio de usuários e não envia esses dados
+    para servidores do desenvolvedor.</p>
+    <p>Se o usuário configurar, por conta própria, um servidor de notificações para receber
+    alertas de venda com o aplicativo fechado, os eventos de venda passam por esse servidor
+    configurado por ele apenas para gerar a notificação.</p>
+  </section>
+
+  <section>
+    <h2>Como os dados são usados</h2>
+    <ul>
+      <li>Mostrar gasto, vendas, lucro, margem e retorno (ROAS/ROI) no painel.</li>
+      <li>Permitir ativar, pausar e alterar o orçamento das campanhas do próprio usuário.</li>
+      <li>Enviar notificações de venda no celular do usuário, quando ele ativa esse recurso.</li>
+    </ul>
+    <p>Nenhum dado é usado para publicidade, perfilamento ou qualquer outra finalidade.</p>
+  </section>
+
+  <section>
+    <h2>Compartilhamento</h2>
+    <p>Não vendemos, alugamos nem compartilhamos os dados do usuário com terceiros. A comunicação
+    do Atomic acontece diretamente entre o celular do usuário e os serviços que ele mesmo conecta:
+    a plataforma Meta (Facebook/Instagram Ads) e os gateways de pagamento escolhidos por ele,
+    cada um com a sua própria política de privacidade.</p>
+  </section>
+
+  <section>
+    <h2>Exclusão de dados</h2>
+    <p>O usuário pode apagar todos os dados guardados pelo Atomic a qualquer momento, direto no
+    aplicativo, e também revogar a permissão concedida ao Facebook. O passo a passo está na página
+    de <a href="exclusao.html">exclusão de dados</a>.</p>
+  </section>
+
+  <section>
+    <h2>Contato</h2>
+    <p>Dúvidas sobre esta política podem ser enviadas pelo perfil do desenvolvedor no GitHub:
+    <a href="https://github.com/Pablo2056" rel="noopener">github.com/Pablo2056</a>.</p>
+  </section>
+
+  <section>
+    <h2>Alterações</h2>
+    <p>Se esta política mudar, a nova versão será publicada nesta mesma página, com a data de
+    atualização revisada no topo.</p>
+  </section>
+
+  <footer>Atomic — aplicativo pessoal de acompanhamento de campanhas e vendas.</footer>
+</main>
+</body>
+</html>
