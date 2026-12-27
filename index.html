@@ -37,8 +37,10 @@
     <p class="saudacao"><span id="saudacao">Boa tarde,</span><strong id="saudacao-nome">Pablo</strong></p>
     <div class="chips" id="chips-periodo"></div>
     <div class="filtros-data" id="filtros-data" hidden><label>De<input type="date" id="data-inicio"></label><label>Até<input type="date" id="data-fim"></label></div>
-    <div class="chips" id="chips-plataforma"></div>
-    <div class="chips" id="chips-produto"></div>
+    <div class="filtros-seletores">
+      <button type="button" class="seletor-filtro" id="seletor-plataforma" aria-haspopup="dialog"><span class="seletor-rotulo">Plataforma</span><strong id="seletor-plataforma-valor">Todas</strong><span class="seletor-seta" aria-hidden="true">▾</span></button>
+      <button type="button" class="seletor-filtro" id="seletor-produto" aria-haspopup="dialog"><span class="seletor-rotulo">Produto</span><strong id="seletor-produto-valor">Todos</strong><span class="seletor-seta" aria-hidden="true">▾</span></button>
+    </div>
     <p class="ao-vivo" id="ao-vivo"><b>●</b> Ao vivo neste celular · venda pelo webhook quando o servidor estiver publicado</p>
     <div class="topo-oferta">
       <select id="seletor-oferta" aria-label="Oferta selecionada">
@@ -314,6 +316,12 @@
     <button type="button" data-acao="meta">Criar campanha no Meta ↗</button>
     <button type="button" data-acao="fechar" class="acoes-fechar">Fechar</button>
   </div>
+</section>
+
+<div id="seletor-fundo" class="acoes-fundo" hidden></div>
+<section id="seletor-folha" class="acoes-folha seletor-folha" role="dialog" aria-modal="true" aria-labelledby="seletor-titulo" hidden>
+  <h2 id="seletor-titulo">Selecionar</h2>
+  <div class="acoes-lista" id="seletor-opcoes"></div>
 </section>
 
 <script src="notificacoes.js"></script>

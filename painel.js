@@ -34,20 +34,42 @@
   }
   const noPeriodo = (x, ini, fim) => { const t = new Date(x.data); return !isNaN(t) && t >= ini && t < fim; };
 
+  // Animaçãozinha ao tocar: ondulação leve em qualquer botão, sem travar.
+  document.addEventListener("pointerdown", (e) => {
+    const b = e.target.closest("button"); if (!b || b.disabled) return;
+    const r = b.getBoundingClientRect(), d = Math.max(r.width, r.height) * 2;
+    const onda = document.createElement("span"); onda.className = "onda-toque";
+    onda.style.width = onda.style.height = d + "px";
+    onda.style.left = (e.clientX - r.left - d / 2) + "px";
+    onda.style.top = (e.clientY - r.top - d / 2) + "px";
+    b.appendChild(onda); setTimeout(() => onda.remove(), 480);
+  }, { passive: true });
+
   function chips() {
     const periodos = [["hoje","Hoje"],["ontem","Ontem"],["7","7 dias"],["14","14 dias"],["30","30 dias"],["mes","Mês"],["personalizado","Personalizado"]];
     $("#chips-periodo").innerHTML = periodos.map(([v, r]) =>
       `<button type="button" class="chip ${filtros.periodo === v ? "ativo" : ""}" data-periodo="${v}">${r}</button>`).join("");
     $("#filtros-data").hidden = filtros.periodo !== "personalizado";
     $("#data-inicio").value = filtros.inicio; $("#data-fim").value = filtros.fim;
-    $("#chips-plataforma").innerHTML = [["todas","Todas as plataformas"],["Cakto","Cakto"],["Wiven","Wiven"],["Lastlink","Lastlink"],["Hotmart","Hotmart"],["Outra","Outra"]]
-      .map(([v, r]) => `<button type="button" class="chip ${filtros.plataforma === v ? "ativo" : ""}" data-plataforma="${v}">${r}</button>`).join("");
-    $("#chips-produto").innerHTML = [["todos","Todos os produtos"],["Acervo do Marceneiro","Acervo"],["PsicoMapa","PsicoMapa"],["Refrigeração na Prática","Refrigeração"],["Outra","Outra"]]
-      .map(([v, r]) => `<button type="button" class="chip ${filtros.produto === v ? "ativo" : ""}" data-produto="${esc(v)}">${r}</button>`).join("");
+    const PLATAFORMAS = [["todas","Todas as plataformas"],["Cakto","Cakto"],["Wiven","Wiven"],["Lastlink","Lastlink"],["Hotmart","Hotmart"],["Outra","Outra"]];
+    const PRODUTOS = [["todos","Todos os produtos"],["Acervo do Marceneiro","Acervo do Marceneiro"],["PsicoMapa","PsicoMapa"],["Refrigeração na Prática","Refrigeração na Prática"],["Outra","Outra"]];
+    $("#seletor-plataforma-valor").textContent = (PLATAFORMAS.find(([v]) => v === filtros.plataforma) || PLATAFORMAS[0])[1].replace("Todas as plataformas", "Todas");
+    $("#seletor-produto-valor").textContent = (PRODUTOS.find(([v]) => v === filtros.produto) || PRODUTOS[0])[1].replace("Todos os produtos", "Todos");
     document.querySelectorAll("[data-periodo]").forEach((b) => b.onclick = () => { filtros.periodo = b.dataset.periodo; salvarFiltros(); render(ler()); });
-    document.querySelectorAll("[data-plataforma]").forEach((b) => b.onclick = () => { filtros.plataforma = b.dataset.plataforma; salvarFiltros(); render(ler()); });
-    document.querySelectorAll("[data-produto]").forEach((b) => b.onclick = () => {
-      filtros.produto = b.dataset.produto; salvarFiltros();
+    const fecharSeletor = () => { $("#seletor-folha").hidden = true; $("#seletor-fundo").hidden = true; };
+    const abrirSeletor = (titulo, opcoes, atual, aoEscolher) => {
+      $("#seletor-titulo").textContent = titulo;
+      $("#seletor-opcoes").innerHTML = opcoes.map(([v, r]) =>
+        `<button type="button" class="${atual === v ? "opcao-escolhida" : ""}" data-opcao="${esc(v)}">${esc(r)}${atual === v ? "<small>✓</small>" : ""}</button>`).join("")
+        + `<button type="button" class="acoes-fechar" data-opcao-fechar>Fechar</button>`;
+      $("#seletor-fundo").hidden = false; $("#seletor-folha").hidden = false;
+      $("#seletor-fundo").onclick = fecharSeletor;
+      $("#seletor-opcoes").querySelectorAll("[data-opcao]").forEach((b) => b.onclick = () => { fecharSeletor(); aoEscolher(b.dataset.opcao); });
+      $("#seletor-opcoes").querySelector("[data-opcao-fechar]").onclick = fecharSeletor;
+    };
+    $("#seletor-plataforma").onclick = () => abrirSeletor("Qual plataforma?", PLATAFORMAS, filtros.plataforma, (v) => { filtros.plataforma = v; salvarFiltros(); render(ler()); });
+    $("#seletor-produto").onclick = () => abrirSeletor("Qual produto?", PRODUTOS, filtros.produto, (v) => {
+      filtros.produto = v; salvarFiltros();
       $("#seletor-oferta").value = filtros.produto === "todos" ? "__todas" : filtros.produto; render(ler());
     });
   }

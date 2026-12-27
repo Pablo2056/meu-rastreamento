@@ -3,7 +3,7 @@
 // 2) Web Push: recebe a notificação de venda enviada pelo servidor (quando existir)
 //    e mostra no celular mesmo com o app fechado.
 
-const CACHE = "atomic-v15-meta-ads-direto-sem-pedir-id";
+const CACHE = "atomic-v16-otimizacao-toque-seletores";
 const ARQUIVOS = [
   "./",
   "./index.html",
