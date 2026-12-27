@@ -279,6 +279,9 @@ function lerConfig() {
 function salvarConfig(c) { localStorage.setItem(CHAVE_CONFIG, JSON.stringify(c)); }
 
 // Facebook / Meta Ads
+// ID do app da Meta do Pablo, já embutido: o botão abre a permissão direto,
+// sem ele precisar colar nada. O campo nos Ajustes continua editável.
+const FB_APP_ID_PADRAO = "1226951763018543";
 function fbContaNormalizada(v) {
   const limpo = String(v || "").trim().replace(/^act_/i, "").replace(/\D/g, "");
   return limpo ? "act_" + limpo : "";
@@ -287,7 +290,7 @@ function carregarConfig() {
   const c = lerConfig();
   $("#fb-conta").value = c.fbConta || "";
   $("#fb-token").value = c.fbToken || "";
-  $("#fb-app-id").value = c.fbAppId || "";
+  $("#fb-app-id").value = c.fbAppId || FB_APP_ID_PADRAO;
   $("#fb-redirect-uri").value = fbRedirectUri();
   $("#vapid").value = c.vapid || "";
   document.querySelectorAll(".gateway").forEach((g) => {
@@ -430,7 +433,8 @@ async function conectarFacebook(tokenInformado) {
 // ---------- permissão oficial do Facebook (OAuth, igual à UTMify) ----------
 function fbRedirectUri() { return location.origin + location.pathname; }
 function fbAppIdAtual() {
-  const id = $("#fb-app-id").value.replace(/\D/g, "");
+  // Campo editável: vale o que estiver nele; se estiver vazio, usa o padrão embutido.
+  const id = $("#fb-app-id").value.replace(/\D/g, "") || FB_APP_ID_PADRAO;
   const c = lerConfig(); c.fbAppId = id; salvarConfig(c);
   return id;
 }
