@@ -8,6 +8,26 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
+<script>
+// Ponte do APK Atomic Widget: login feito no Chrome volta pra cá (redirect da Meta)
+// com state "atomicapp.…"; devolve pro app via atomic://callback com o mesmo retorno.
+(function () {
+  if (!location.hash || location.hash.indexOf("state=atomicapp.") === -1) return;
+  var destino = "atomic://callback" + location.hash;
+  document.addEventListener("DOMContentLoaded", function () {
+    document.body.innerHTML =
+      '<div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;' +
+      'justify-content:center;gap:18px;background:#050b18;color:#fff;font-family:sans-serif;' +
+      'text-align:center;padding:24px;box-sizing:border-box">' +
+      '<div style="font-size:22px;font-weight:700">Conectado no Meta!</div>' +
+      '<div style="color:#9fb0c9;font-size:15px">Voltando pro Atomic Widget…</div>' +
+      '<a href="' + destino + '" style="background:#2563eb;color:#fff;text-decoration:none;' +
+      'font-size:17px;font-weight:700;padding:16px 28px;border-radius:16px">Abrir o Atomic Widget</a>' +
+      '<div style="color:#6e8db5;font-size:13px">Se não voltar sozinho, toca no botão.</div></div>';
+    setTimeout(function () { location.href = destino; }, 400);
+  });
+})();
+</script>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>

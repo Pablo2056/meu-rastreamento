@@ -696,6 +696,8 @@ window.AtomicMetaAds = { conectar: iniciarOAuthFacebook, reconectar: iniciarOAut
 function capturarRetornoOAuthFacebook() {
   if (!location.hash || location.hash.length < 2) return false;
   const params = new URLSearchParams(location.hash.slice(1));
+  // Retorno do APK Atomic Widget (login no Chrome): quem trata é a ponte no index.html.
+  if ((params.get("state") || "").startsWith("atomicapp.")) return true;
   const token = params.get("access_token");
   const erro = params.get("error_description") || params.get("error");
   if (!token && !erro) return false;
