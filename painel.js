@@ -252,9 +252,9 @@
     renderCampanhas(listaAnuncios, moeda, aprovadas, gastos);
     renderVendas(vendas, moeda);
     renderHorariosPainel(d);
-    // Modo Bloqueio + notificação fixa acompanham cada puxada/render.
-    window.AtomicBloqueio?.pintar?.();
-    window.AtomicBloqueio?.atualizarNotificacao?.();
+    // 3 negocinhos + notificação pequena acompanham cada puxada/render.
+    window.AtomicMini?.pintar?.();
+    window.AtomicMini?.atualizarNotificacao?.();
   }
 
   // ---------- Campanhas: lista clara + Facebook real ----------

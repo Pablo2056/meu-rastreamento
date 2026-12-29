@@ -3,7 +3,7 @@
 // 2) Web Push: recebe a notificação de venda enviada pelo servidor (quando existir)
 //    e mostra no celular mesmo com o app fechado.
 
-const CACHE = "atomic-v25-modo-bloqueio";
+const CACHE = "atomic-v26-tres-negocinhos";
 const ARQUIVOS = [
   "./",
   "./index.html",
@@ -12,7 +12,7 @@ const ARQUIVOS = [
   "./notificacoes.js",
   "./som.js",
   "./painel.js",
-  "./bloqueio.js",
+  "./mini.js",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
   "./icons/icon-512.png"
@@ -75,12 +75,11 @@ self.addEventListener("push", (e) => {
 self.addEventListener("notificationclick", (e) => {
   const dados = e.notification.data || {};
   const url = dados.url || "./index.html";
-  // Notificação fixa do Modo Bloqueio não fecha ao tocar: ela é o "widget".
-  if (dados.tipo !== "bloqueio") e.notification.close();
+  // Notificação pequena fixa não fecha ao tocar: ela fica na tela de bloqueio.
+  if (dados.tipo !== "mini" && dados.tipo !== "bloqueio") e.notification.close();
   e.waitUntil(
     clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (janelas) => {
       for (const janela of janelas) {
-        if (dados.tipo === "bloqueio") janela.postMessage({ tipo: "abrir-bloqueio" });
         if ("focus" in janela) return janela.focus();
       }
       return clients.openWindow(url);

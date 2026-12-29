@@ -37,6 +37,29 @@
   <!-- INÍCIO -->
   <section id="tela-resumo" class="tela ativa">
     <p class="saudacao"><span id="saudacao">Boa tarde,</span><strong id="saudacao-nome">Pablo</strong></p>
+    <!-- 3 negocinhos pequenos de hoje: meta, gasto/ROI e lucro -->
+    <div class="mini-3" aria-label="Hoje: meta diária, gasto e lucro">
+      <button type="button" class="mini mini-meta" id="mini-meta" title="Toque pra definir a meta diária">
+        <span class="mini-rotulo">🎯 Meta</span>
+        <strong id="mini-meta-pct">—</strong>
+        <span class="mini-trilha"><i id="mini-meta-barra"></i></span>
+        <small id="mini-meta-texto">sem meta</small>
+      </button>
+      <div class="mini">
+        <span class="mini-rotulo">💸 Gasto</span>
+        <strong id="mini-gasto">—</strong>
+        <small id="mini-roi">ROI —</small>
+      </div>
+      <div class="mini mini-lucro">
+        <span class="mini-rotulo">💰 Lucro</span>
+        <strong id="mini-lucro">—</strong>
+        <small id="mini-vendas">hoje</small>
+      </div>
+    </div>
+    <div id="mini-meta-form" class="mini-meta-form" hidden>
+      <input id="mini-meta-campo" inputmode="decimal" placeholder="Meta diária de faturamento. Ex.: 500" aria-label="Meta diária de faturamento">
+      <button type="button" id="mini-meta-salvar">Salvar</button>
+    </div>
     <div class="chips" id="chips-periodo"></div>
     <div class="filtros-data" id="filtros-data" hidden><label>De<input type="date" id="data-inicio"></label><label>Até<input type="date" id="data-fim"></label></div>
     <div class="filtros-seletores">
@@ -200,9 +223,10 @@
       <div class="config-corpo">
 <div class="nota" id="estado-notificacao">Verificando permissão…</div>
     <button id="btn-permissao">Ativar notificações</button>
-    <h3 class="subtitulo-config">🔒 Tela de bloqueio</h3>
-    <p class="nota">Widget de verdade na tela de bloqueio o Android só deixa app instalado da loja fazer — pelo link não dá. O mais perto: o <strong>Modo Bloqueio</strong> (tela cheia com meta diária, gasto, ROI e lucro) e a <strong>notificação fixa</strong> com esses números, que aparece na tela de bloqueio.</p>
-    <button type="button" id="btn-abrir-bloqueio-ajustes" class="secundario">🔒 Abrir Modo Bloqueio</button>
+    <h3 class="subtitulo-config">🔔 Notificação pequena</h3>
+    <p class="nota">Só 3 negocinhos na tela de bloqueio: <strong>meta, gasto/ROI e lucro</strong> de hoje, numa notificação fixa curtinha.</p>
+    <button type="button" id="btn-mini-notificacao" class="secundario" aria-pressed="false">🔔 Ligar notificação pequena</button>
+    <p class="nota" id="mini-notificacao-estado">Desligada.</p>
     <button id="btn-teste-notificacao" class="secundario">Testar notificação agora</button>
 
     <h3 class="subtitulo-config">🔊 Som da venda</h3>
@@ -340,7 +364,7 @@
   <h2 id="acoes-titulo">Ações rápidas</h2>
   <div id="acoes-resultado" class="acoes-resultado" hidden></div>
   <div class="acoes-lista">
-    <button type="button" data-acao="bloqueio">🔒 Modo Bloqueio <small>meta · gasto · ROI · lucro</small></button>
+    <button type="button" data-acao="mini-notificacao">🔔 Notificação pequena <small id="acoes-mini-estado">meta · gasto · lucro</small></button>
     <button type="button" data-acao="financeiro">Financeiro</button>
     <button type="button" data-acao="comparar">Comparar períodos</button>
     <button type="button" data-acao="atualizar">Atualizar agora</button>
@@ -359,41 +383,11 @@
   <div class="acoes-lista" id="seletor-opcoes"></div>
 </section>
 
-<!-- MODO BLOQUEIO: tela cheia tipo tela de bloqueio -->
-<section id="modo-bloqueio" class="modo-bloqueio" role="dialog" aria-modal="true" aria-label="Modo Bloqueio do Atomic" hidden>
-  <button type="button" id="blq-fechar" class="blq-fechar" aria-label="Fechar Modo Bloqueio">✕</button>
-  <div class="blq-conteudo">
-    <p class="blq-data" id="blq-data">—</p>
-    <p class="blq-hora" id="blq-hora">--:--</p>
-    <p class="blq-marca"><img src="icons/icon-192.png" alt="" aria-hidden="true"> Atomic hoje</p>
-
-    <div class="blq-meta">
-      <div class="blq-meta-topo"><span id="blq-meta-texto">🎯 Meta diária: —</span><strong id="blq-meta-pct">—</strong></div>
-      <div class="blq-trilha"><i id="blq-meta-barra"></i></div>
-      <button type="button" id="blq-editar-meta" class="link-botao">Definir meta diária de faturamento</button>
-      <div id="blq-meta-form" class="blq-meta-form" hidden>
-        <input id="blq-meta-campo" inputmode="decimal" placeholder="Ex.: 500">
-        <button type="button" id="blq-meta-salvar">Salvar meta</button>
-      </div>
-    </div>
-
-    <div class="blq-grade">
-      <div class="blq-cartao"><span>💸 Gasto hoje</span><strong id="blq-gasto">—</strong></div>
-      <div class="blq-cartao"><span>📈 ROI hoje</span><strong id="blq-roi">—</strong></div>
-      <div class="blq-cartao blq-lucro-cartao"><span>💰 Lucro hoje</span><strong id="blq-lucro">—</strong><small id="blq-fat">—</small></div>
-    </div>
-
-    <p class="blq-atualizado" id="blq-atualizado">—</p>
-    <button type="button" id="blq-btn-notificacao" aria-pressed="false">🔔 Ativar na tela de bloqueio (notificação fixa)</button>
-    <p class="blq-nota" id="blq-notificacao-estado">Desligada.</p>
-    <p class="blq-nota">Widget de verdade na tela de bloqueio o Android só deixa app da loja fazer — pelo link não dá. A notificação fixa é o mais perto: fica na tela de bloqueio com meta, gasto, ROI e lucro, e atualiza quando o Atomic puxa os dados.</p>
-  </div>
-</section>
 
 <script src="notificacoes.js"></script>
 <script src="som.js"></script>
 <script src="app.js"></script>
 <script src="painel.js"></script>
-<script src="bloqueio.js"></script>
+<script src="mini.js"></script>
 </body>
 </html>
