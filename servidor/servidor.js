@@ -208,6 +208,24 @@ const servidor = http.createServer(async (req, res) => {
     return responder(res, 200, { config: configNotificacoes() });
   }
 
+
+  if (url.pathname === "/meta/trocar-token" && req.method === "POST") {
+    // Troca token curto do Meta (1-2h) por token longo (~60 dias).
+    // Segredo do app fica só na variável de ambiente do servidor.
+    const corpo = await lerCorpo(req).catch(() => ({}));
+    const curto = String(corpo.token || "");
+    const appId = process.env.META_APP_ID || "1226951763018543";
+    const segredo = process.env.META_APP_SECRET || "";
+    if (!curto) return responder(res, 400, { erro: "sem token" });
+    if (!segredo) return responder(res, 503, { erro: "servidor sem segredo do app" });
+    try {
+      const u = "https://graph.facebook.com/v21.0/oauth/access_token?" + new URLSearchParams({
+        grant_type: "fb_exchange_token", client_id: appId, client_secret: segredo, fb_exchange_token: curto });
+      const r = await fetch(u); const j = await r.json();
+      if (!r.ok || !j.access_token) return responder(res, 502, { erro: "Meta recusou a troca" });
+      return responder(res, 200, { token: j.access_token, expiraEmSeg: j.expires_in || 0 });
+    } catch { return responder(res, 502, { erro: "falha ao falar com o Meta" }); }
+  }
   const casamento = url.pathname.match(/^\/webhook\/(cakto|wiven|lastlink|hotmart)$/);
   if (casamento && req.method === "POST") {
     if (SEGREDO && req.headers["x-webhook-secret"] !== SEGREDO && url.searchParams.get("segredo") !== SEGREDO) {
