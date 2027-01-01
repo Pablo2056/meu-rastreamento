@@ -14,7 +14,7 @@
   const vezes = (v) => v == null || !isFinite(v) ? "—" : v.toFixed(2).replace(".", ",") + "x";
   const soma = (a, f) => a.reduce((s, x) => s + Number(f(x) || 0), 0);
   const statusDe = (v) => v.status || "aprovada";
-  const platDe = (v) => v.plataforma || ({ "Acervo do Marceneiro": "Cakto", "PsicoMapa": "Wiven", "Refrigeração na Prática": "Lastlink" }[v.oferta] || "Outra");
+  const platDe = (v) => v.plataforma || ({ "Acervo do Marceneiro": "Hotmart", "PsicoMapa": "Wiven", "Refrigeração na Prática": "Lastlink" }[v.oferta] || "Outra");
 
   const filtros = Object.assign({ periodo: "hoje", plataforma: "todas", produto: "todos", inicio: "", fim: "" }, lerCfg().filtros || {});
   let abaCamp = "campanhas", buscaCamp = "", soAtivos = false, statusVenda = "todas", selCampanha = null, selConjunto = null;
@@ -870,4 +870,29 @@
     }
   });
   render(ler());
+  // Webhook Hotmart→Atomic: puxa vendas do servidor grátis ao abrir e a cada minuto.
+  async function sincronizarVendasServidor() {
+    const cfg = lerCfg();
+    const servidor = (cfg.servidor || "https://atomic-servidor.onrender.com").replace(/\/+$/, "");
+    if (!cfg.servidor) { cfg.servidor = servidor; salvarCfg(cfg); }
+    try {
+      const r = await fetch(servidor + "/vendas");
+      if (!r.ok) return;
+      const { vendas } = await r.json();
+      const d = ler(); d.vendas = d.vendas || [];
+      let mudou = false;
+      for (const v of vendas || []) {
+        if (!v.aprovada || /test postback/i.test(v.oferta || "")) continue;
+        if (v.transacao && d.vendas.some((x) => x.transacao === v.transacao)) continue;
+        d.vendas.push({ oferta: v.oferta, valor: v.valor, moeda: v.moeda === "EUR" ? "€" : v.moeda,
+          status: "aprovada", plataforma: v.gateway === "hotmart" ? "Hotmart" : v.gateway,
+          campanha: v.utm_campaign || "", conteudo: v.utm_content || "", origemUtm: v.utm_source || "",
+          transacao: v.transacao || "", data: v.data });
+        mudou = true;
+      }
+      if (mudou) { localStorage.setItem(CHAVE, JSON.stringify(d)); render(d); }
+    } catch {}
+  }
+  sincronizarVendasServidor();
+  setInterval(sincronizarVendasServidor, 60000);
 })();

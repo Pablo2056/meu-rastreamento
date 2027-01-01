@@ -3,7 +3,7 @@
 // 2) Web Push: recebe a notificação de venda enviada pelo servidor (quando existir)
 //    e mostra no celular mesmo com o app fechado.
 
-const CACHE = "atomic-v27-ponte-apk-chrome";
+const CACHE = "atomic-v28-webhook-hotmart";
 const ARQUIVOS = [
   "./",
   "./index.html",
