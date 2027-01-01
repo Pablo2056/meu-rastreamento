@@ -693,6 +693,17 @@ function iniciarOAuthFacebook(opcoes) {
 window.AtomicMetaAds = { conectar: iniciarOAuthFacebook, reconectar: iniciarOAuthFacebook,
   tentarRenovarToken: tentarRenovarTokenFacebook, estadoToken: fbTokenEstado,
   marcarTokenVencido: marcarFbTokenVencido, tempoRestante: fbTempoRestante };
+
+async function trocarTokenLongo(token) {
+  try {
+    const servidor = (lerConfig().servidor || "https://atomic-servidor.onrender.com").replace(/\/+$/, "");
+    const r = await fetch(servidor + "/meta/trocar-token", { method: "POST",
+      headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }) });
+    const j = await r.json();
+    if (r.ok && j.token) return j;
+  } catch {}
+  return null;
+}
 function capturarRetornoOAuthFacebook() {
   if (!location.hash || location.hash.length < 2) return false;
   const params = new URLSearchParams(location.hash.slice(1));
@@ -726,6 +737,16 @@ function capturarRetornoOAuthFacebook() {
   msg.textContent = "✅ Permissão aprovada no Meta! " + (c.fbConta
     ? "Mantive sua conta escolhida e já puxo campanhas, conjuntos e anúncios…"
     : "Buscando suas contas pra você escolher…");
+  trocarTokenLongo(token).then((longo) => {
+    if (!longo) return;
+    const c2 = lerConfig();
+    c2.fbToken = longo.token;
+    c2.fbTokenExpiraEm = longo.expiraEmSeg > 0 ? Date.now() + longo.expiraEmSeg * 1000 : 0;
+    c2.fbTokenDuracaoSeg = longo.expiraEmSeg || 0;
+    c2.fbTokenVencido = false;
+    salvarConfig(c2); $("#fb-token").value = longo.token; renderFbTokenStatus();
+    msg.textContent = "✅ Permissão do Meta vale por ~60 dias agora.";
+  });
   conectarFacebook(token, { origem: "oauth", expiraEm: c.fbTokenExpiraEm,
     duracaoSeg: expira, retorno, puxarAutomatico: true });
   return true;
