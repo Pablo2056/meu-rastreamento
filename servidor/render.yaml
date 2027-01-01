@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: atomic-servidor
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: VAPID_EMAIL
+        sync: false
+      - key: WEBHOOK_SECRET
+        generateValue: true
