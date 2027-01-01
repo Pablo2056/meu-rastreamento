@@ -343,7 +343,7 @@ function carregarConfig() {
   $("#vapid").value = c.vapid || "";
   document.querySelectorAll(".gateway").forEach((g) => {
     const gw = g.dataset.gateway, dados = (c.webhooks || {})[gw] || {};
-    g.querySelector(".wh-servidor").value = dados.servidor || c.servidor || "";
+    g.querySelector(".wh-servidor").value = dados.servidor || c.servidor || "https://atomic-servidor.onrender.com";
     g.querySelector(".wh-segredo").value = dados.segredo || "";
     atualizarUrlWebhook(g);
   });
