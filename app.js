@@ -655,7 +655,7 @@ async function conectarFacebook(tokenInformado, opcoes) {
 }
 
 // ---------- permissão oficial do Facebook (OAuth, igual à UTMify) ----------
-function fbRedirectUri() { return location.origin + location.pathname; }
+function fbRedirectUri() { return "https://pablo2056.github.io/meu-rastreamento/"; }
 function fbAppIdAtual() {
   // O campo avançado é opcional. Vazio, incompleto ou inválido — inclusive um
   // valor ruim que já esteja no localStorage — nunca bloqueia nem pede ID:
